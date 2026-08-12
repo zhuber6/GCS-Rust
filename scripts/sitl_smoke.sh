@@ -29,9 +29,9 @@ echo "Port 5760 is open."
 # Give sim_vehicle a few more seconds after the port opens.
 sleep 3
 
-echo "Running gcs_cli for ${RUN_SECS}s against ${CONNECTION}…"
+echo "Running gcs_cli dump for ${RUN_SECS}s against ${CONNECTION}…"
 set +e
-OUT="$(timeout --signal=INT "${RUN_SECS}" cargo run -q -p gcs_cli -- --connection "$CONNECTION" 2>&1)"
+OUT="$(timeout --signal=INT "${RUN_SECS}" cargo run -q -p gcs_cli -- --connection "$CONNECTION" dump --seconds "${RUN_SECS}" 2>&1)"
 RC=$?
 set -e
 

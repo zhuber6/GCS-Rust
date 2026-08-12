@@ -44,19 +44,20 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 
 ## Large sections (roadmap)
 
-### Section 0 — Foundation & SITL link *(current)*
+### Section 0 — Foundation & SITL link *(done)*
 - Repo layout, `PLAN.md`, Rust workspace
 - MAVLink connection (UDP/TCP) via official `mavlink` crate
 - Receive heartbeats / basic telemetry
-- Send GCS heartbeat + a few `COMMAND_LONG` commands (e.g. request data streams, arm/disarm when safe)
-- Document how to run against SITL
+- Send GCS heartbeat + stream request
+- In-repo Docker SITL + smoke scripts
 - Decision log for minor choices
 
-### Section 1 — Vehicle state & command API
+### Section 1 — Vehicle state & command API *(current)*
 - Typed vehicle state (mode, armed, position, attitude, battery, GPS)
 - Request/rate-limit telemetry streams
 - High-level command API: set mode, arm/disarm, takeoff, RTL, land
 - Connection lifecycle (connect / disconnect / reconnect)
+- Unit test harness (`./scripts/test.sh`) + optional live SITL tests
 
 ### Section 2 — Parameters
 - Download full parameter set
@@ -117,6 +118,9 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 | 2026-08-12 | Defer Tauri until backend proves SITL round-trip | User priority: send/receive from Rust first. |
 | 2026-08-12 | Single vehicle (sysid from first heartbeat) | Matches “single mission drones”; multi-vehicle is a later redesign if needed. |
 | 2026-08-12 | Docker SITL as default test harness (`tcpout:127.0.0.1:5760`) | No ArduPilot git checkout for day-to-day iteration; recipe lives under `sitl/`. Prebuilt image for speed; optional in-repo Dockerfile for pinned local builds. |
+| 2026-08-12 | CLI default connection = Docker SITL TCP | Matches day-to-day loop; UDP `14550` still available via `--connection`. |
+| 2026-08-12 | Pure `VehicleState::apply` + command builders unit-tested | Fast feedback without SITL; live checks gated by `GCS_SITL_TEST=1`. |
+| 2026-08-12 | ArduCopter modes via `MAV_CMD_DO_SET_MODE` | Matches common GCS practice; mode map limited to copter. |
 
 ---
 
@@ -161,6 +165,7 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 
 ## Progress
 
+### Section 0
 - [x] PLAN.md created
 - [x] Rust toolchain / workspace scaffold (`gcs_core` + `gcs_cli`, mavlink 0.18)
 - [x] MAVLink UDP/TCP connect + receive loop
@@ -170,10 +175,20 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] In-repo Docker SITL (`sitl/` + `scripts/sitl_*.sh`)
 - [x] Verified against live SITL (Docker `tcpout:127.0.0.1:5760` — HEARTBEAT, GPS, ATTITUDE, SYS_STATUS)
 
-### Section 0 notes (2026-08-12)
+### Section 1
+- [x] Typed `VehicleState` + `CopterMode`
+- [x] `Vehicle` session (connect, heartbeat wait, poll/monitor, stream request)
+- [x] Commands: arm/disarm, set mode, takeoff, RTL, land
+- [x] CLI subcommands (`monitor`, `mode`, `arm`, …)
+- [x] Unit test harness (`scripts/test.sh`: fmt, clippy `-D warnings`, `cargo test`)
+- [x] Optional SITL integration (`GCS_SITL_TEST=1`, including set GUIDED)
+- [ ] Explicit reconnect / clean disconnect API polish (Drop stops HB thread today)
+- [ ] Wait-for-COMMAND_ACK helpers (currently fire-and-observe)
+
+### Notes (2026-08-12)
 
 - Workspace builds on WSL with `rustc`/`cargo` 1.97.
-- Local `crates/gcs_core/tests/udp_roundtrip.rs` proves encode/send/recv of HEARTBEAT over UDP.
-- Live SITL verified via `./scripts/sitl_smoke.sh` against `radarku/ardupilot-sitl` (digest pinned in compose).
-- `REQUEST_DATA_STREAM` is deprecated in MAVLink XML but still used intentionally for iteration 0 (ArduPilot honors it). May switch to `MAV_CMD_SET_MESSAGE_INTERVAL` in Section 1.
-- mavlink crate pinned at **0.18** (features renamed to `dialect-ardupilotmega`, `transport-udp`, etc.).
+- Local unit tests cover mode parsing, state apply, and command builders; UDP round-trip covers encode/send/recv.
+- Live SITL verified for telemetry + `mode GUIDED`.
+- `REQUEST_DATA_STREAM` still used intentionally; may switch to `MAV_CMD_SET_MESSAGE_INTERVAL` later.
+- mavlink crate pinned at **0.18**.
