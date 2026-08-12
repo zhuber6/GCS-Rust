@@ -7,7 +7,8 @@ See [PLAN.md](PLAN.md) for the full roadmap (including deferred Lua/MAVFTP as Se
 ## Status
 
 - Backend Sections 0–3: connect, telemetry, commands, params, missions (CLI + SITL)
-- Section 4: minimal Tauri app scaffolded in `gcs_app/`
+- Section 4: minimal Tauri app + browser HTTP bridge in `gcs_app/`
+- Section 5: map (OSM) + attitude HUD
 
 ## Tests
 

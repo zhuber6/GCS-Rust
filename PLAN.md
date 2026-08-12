@@ -90,7 +90,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Home handling (ArduPilot seq=0 conventions)
 - Simple mission validation for single-drone WP missions
 
-### Section 4 — Tauri + React shell (minimal) _(current)_
+### Section 4 — Tauri + React shell (minimal) _(done)_
 
 - Scaffold Tauri app
 - Connect/disconnect from UI
@@ -98,7 +98,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Send a few commands from buttons
 - Browser + HTTP bridge for day-to-day UI; Windows Tauri binary later for deploy
 
-### Section 5 — Map & HUD
+### Section 5 — Map & HUD _(current)_
 
 - Map with vehicle position / heading
 - Basic attitude / altitude / mode HUD
@@ -267,6 +267,14 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] Browser dev UI: `gcs_cli serve` + `./scripts/ui_browser.sh`
 - [ ] Windows desktop binary (Tauri build / installable) for real deploy
 
+### Section 5
+
+- [x] Shared `TelemetrySnapshot` (attitude + alt MSL) for Tauri/HTTP
+- [x] OSM map with vehicle marker + heading + follow
+- [x] Attitude HUD (ADI + mode/arm/alt/heading readouts)
+- [ ] Trail / home marker polish (optional)
+- [ ] Airspeed / climb rate on HUD when available
+
 ### Notes (2026-08-12)
 
 - Workspace builds on WSL with `rustc`/`cargo` 1.97.
@@ -276,3 +284,4 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - `REQUEST_DATA_STREAM` still used intentionally; may switch to `MAV_CMD_SET_MESSAGE_INTERVAL` later.
 - mavlink crate pinned at **0.18**.
 - Day-to-day UI: browser + HTTP bridge. Native Tauri is for real desktops; Windows binary is the planned ship path.
+- Section 5: Leaflet OSM map + SVG attitude HUD; telemetry DTO shared via `gcs_core::TelemetrySnapshot`.

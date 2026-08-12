@@ -10,6 +10,10 @@ export type Telemetry = {
   latDeg: number | null;
   lonDeg: number | null;
   altRelM: number | null;
+  altMslM: number | null;
+  rollDeg: number | null;
+  pitchDeg: number | null;
+  yawDeg: number | null;
   voltageV: number | null;
   summary: string;
 };
@@ -22,6 +26,26 @@ export function isTauri(): boolean {
 
 export function apiModeLabel(): string {
   return isTauri() ? "tauri" : "browser/http";
+}
+
+export function emptyTelemetry(connection: string): Telemetry {
+  return {
+    connected: false,
+    connection,
+    systemId: null,
+    componentId: null,
+    mode: "—",
+    armed: false,
+    latDeg: null,
+    lonDeg: null,
+    altRelM: null,
+    altMslM: null,
+    rollDeg: null,
+    pitchDeg: null,
+    yawDeg: null,
+    voltageV: null,
+    summary: "disconnected",
+  };
 }
 
 async function httpCall<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {

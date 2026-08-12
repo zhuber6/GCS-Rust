@@ -18,6 +18,7 @@ pub mod mission;
 pub mod mode;
 pub mod params;
 pub mod state;
+pub mod telemetry_snapshot;
 pub mod vehicle;
 
 pub use commands::{arm_disarm, land, request_all_data_streams, rtl, set_mode, takeoff};
@@ -31,6 +32,7 @@ pub use mission::{Mission, MissionError, MissionItem};
 pub use mode::CopterMode;
 pub use params::{Param, ParamFileError, ParamStore};
 pub use state::{Attitude, Battery, Gps, Position, VehicleState};
+pub use telemetry_snapshot::TelemetrySnapshot;
 pub use vehicle::Vehicle;
 
 pub use mavlink;

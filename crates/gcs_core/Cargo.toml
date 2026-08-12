@@ -9,3 +9,4 @@ description = "Core MAVLink ground-control logic for single-drone GCS"
 [dependencies]
 mavlink = { workspace = true }
 thiserror = { workspace = true }
+serde = { version = "1", features = ["derive"] }

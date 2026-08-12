@@ -1,6 +1,6 @@
 # gcs_app (Tauri + React)
 
-Minimal desktop UI over `gcs_core`. Not polished — connect, live telemetry text, a few command buttons.
+Minimal desktop UI over `gcs_core`: connect, map + attitude HUD, telemetry, a few command buttons.
 
 ## Dev UI (browser + HTTP bridge)
 

@@ -21,7 +21,7 @@ body {
 }
 
 .app {
-  max-width: 920px;
+  max-width: 1100px;
   margin: 0 auto;
   padding: 1.25rem 1.5rem 2rem;
   display: grid;
@@ -171,6 +171,131 @@ dd {
   color: #7f1d1d;
 }
 
+.flight {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.8fr);
+  gap: 1rem;
+  align-items: stretch;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.panel-head h2,
+.hud-panel > h2 {
+  margin: 0;
+}
+
+.follow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  color: #44403c;
+  user-select: none;
+}
+
+.follow input {
+  flex: none;
+  width: auto;
+}
+
+.map-shell {
+  position: relative;
+  height: 360px;
+  border: 1px solid #a8a29e;
+  overflow: hidden;
+  background: #d6d3d1;
+}
+
+.map-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.map-overlay {
+  position: absolute;
+  left: 0.75rem;
+  bottom: 0.75rem;
+  margin: 0;
+  padding: 0.35rem 0.55rem;
+  background: rgba(28, 25, 23, 0.82);
+  color: #fafaf9;
+  font-size: 0.8rem;
+  pointer-events: none;
+}
+
+.vehicle-marker {
+  background: transparent;
+  border: none;
+}
+
+.vehicle-marker-rot {
+  width: 28px;
+  height: 28px;
+  transform-origin: 50% 50%;
+}
+
+.hud {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.hud-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.hud-chip {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.78rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid #a8a29e;
+  background: #f5f5f4;
+  color: #292524;
+}
+
+.hud-chip.armed {
+  background: #7f1d1d;
+  border-color: #7f1d1d;
+  color: #fef2f2;
+}
+
+.hud-chip.mode {
+  font-weight: 650;
+}
+
+.hud-adi {
+  display: flex;
+  justify-content: center;
+  background: #1c1917;
+  border: 1px solid #44403c;
+}
+
+.hud-adi-svg {
+  width: min(100%, 280px);
+  height: auto;
+  display: block;
+}
+
+.hud-readouts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem 0.75rem;
+  margin: 0;
+}
+
+.hud-readouts div {
+  border-top: 1px solid #d6d3d1;
+  padding-top: 0.35rem;
+}
+
 @media (max-width: 720px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -179,5 +304,13 @@ dd {
   .header {
     flex-direction: column;
     align-items: start;
+  }
+
+  .flight {
+    grid-template-columns: 1fr;
+  }
+
+  .map-shell {
+    height: 280px;
   }
 }

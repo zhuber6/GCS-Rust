@@ -1,26 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
+import { AttitudeHud } from "./AttitudeHud";
 import {
   apiModeLabel,
   call,
+  emptyTelemetry,
   isTauri,
   subscribeTelemetry,
   type Telemetry,
 } from "./bridge";
+import { VehicleMap } from "./VehicleMap";
 import "./App.css";
-
-const emptyTelemetry = (connection: string): Telemetry => ({
-  connected: false,
-  connection,
-  systemId: null,
-  componentId: null,
-  mode: "—",
-  armed: false,
-  latDeg: null,
-  lonDeg: null,
-  altRelM: null,
-  voltageV: null,
-  summary: "disconnected",
-});
 
 function fmt(n: number | null, digits = 6): string {
   return n == null ? "—" : n.toFixed(digits);
@@ -35,6 +24,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("Ready");
+  const [follow, setFollow] = useState(true);
 
   useEffect(() => {
     call<string>("default_connection")
@@ -77,7 +67,7 @@ function App() {
       <header className="header">
         <div>
           <p className="eyebrow">gcs_rust · {apiModeLabel()}</p>
-          <h1>Ground Control (minimal)</h1>
+          <h1>Ground Control</h1>
         </div>
         <p className="status">{status}</p>
       </header>
@@ -127,18 +117,45 @@ function App() {
         <p className="hint">Default Docker SITL: tcpout:127.0.0.1:5760</p>
       </section>
 
+      <section className="flight">
+        <div className="panel map-panel">
+          <div className="panel-head">
+            <h2>Map</h2>
+            <label className="follow">
+              <input
+                type="checkbox"
+                checked={follow}
+                onChange={(e) => setFollow(e.target.checked)}
+              />
+              Follow
+            </label>
+          </div>
+          <VehicleMap
+            lat={telemetry.latDeg}
+            lon={telemetry.lonDeg}
+            yawDeg={telemetry.yawDeg}
+            follow={follow}
+          />
+        </div>
+        <div className="panel hud-panel">
+          <h2>HUD</h2>
+          <AttitudeHud
+            mode={telemetry.mode}
+            armed={telemetry.armed}
+            rollDeg={telemetry.rollDeg}
+            pitchDeg={telemetry.pitchDeg}
+            yawDeg={telemetry.yawDeg}
+            altRelM={telemetry.altRelM}
+            altMslM={telemetry.altMslM}
+            voltageV={telemetry.voltageV}
+          />
+        </div>
+      </section>
+
       <section className="panel">
         <h2>Telemetry</h2>
         <pre className="telemetry">{telemetry.summary}</pre>
         <dl className="grid">
-          <div>
-            <dt>Mode</dt>
-            <dd>{telemetry.mode}</dd>
-          </div>
-          <div>
-            <dt>Armed</dt>
-            <dd>{telemetry.armed ? "yes" : "no"}</dd>
-          </div>
           <div>
             <dt>Lat</dt>
             <dd>{fmt(telemetry.latDeg)}</dd>
@@ -148,12 +165,8 @@ function App() {
             <dd>{fmt(telemetry.lonDeg)}</dd>
           </div>
           <div>
-            <dt>Alt rel (m)</dt>
-            <dd>{fmt(telemetry.altRelM, 1)}</dd>
-          </div>
-          <div>
-            <dt>Battery (V)</dt>
-            <dd>{fmt(telemetry.voltageV, 2)}</dd>
+            <dt>Yaw</dt>
+            <dd>{fmt(telemetry.yawDeg, 1)}°</dd>
           </div>
         </dl>
       </section>

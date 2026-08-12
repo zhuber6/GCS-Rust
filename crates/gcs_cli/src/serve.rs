@@ -1,7 +1,7 @@
 //! Local HTTP bridge so the React UI can run in a normal browser during development.
 
-use gcs_core::{CopterMode, Vehicle, VehicleState, DEFAULT_SITL_CONNECTION};
-use serde::{Deserialize, Serialize};
+use gcs_core::{CopterMode, TelemetrySnapshot, Vehicle, DEFAULT_SITL_CONNECTION};
+use serde::Deserialize;
 use std::io::{self, Cursor};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -17,56 +17,6 @@ impl Default for BridgeState {
         Self {
             vehicle: Mutex::new(None),
             connection: Mutex::new(DEFAULT_SITL_CONNECTION.to_string()),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct TelemetryDto {
-    connected: bool,
-    connection: String,
-    system_id: Option<u8>,
-    component_id: Option<u8>,
-    mode: String,
-    armed: bool,
-    lat_deg: Option<f64>,
-    lon_deg: Option<f64>,
-    alt_rel_m: Option<f32>,
-    voltage_v: Option<f32>,
-    summary: String,
-}
-
-impl TelemetryDto {
-    fn disconnected(connection: &str) -> Self {
-        Self {
-            connected: false,
-            connection: connection.to_string(),
-            system_id: None,
-            component_id: None,
-            mode: "—".into(),
-            armed: false,
-            lat_deg: None,
-            lon_deg: None,
-            alt_rel_m: None,
-            voltage_v: None,
-            summary: "disconnected".into(),
-        }
-    }
-
-    fn from_state(connection: &str, state: &VehicleState) -> Self {
-        Self {
-            connected: state.is_locked(),
-            connection: connection.to_string(),
-            system_id: state.system_id,
-            component_id: state.component_id,
-            mode: state.mode.to_string(),
-            armed: state.armed,
-            lat_deg: state.position.map(|p| p.lat_deg),
-            lon_deg: state.position.map(|p| p.lon_deg),
-            alt_rel_m: state.position.map(|p| p.relative_alt_m),
-            voltage_v: state.battery.map(|b| b.voltage_v),
-            summary: state.summary_line(),
         }
     }
 }
@@ -90,7 +40,7 @@ fn cors_headers() -> Vec<Header> {
     ]
 }
 
-fn json_response<T: Serialize>(value: &T) -> Response<Cursor<Vec<u8>>> {
+fn json_response<T: serde::Serialize>(value: &T) -> Response<Cursor<Vec<u8>>> {
     let body = serde_json::to_vec(value).unwrap_or_else(|_| b"{}".to_vec());
     let len = body.len();
     Response::new(
@@ -154,9 +104,9 @@ fn handle(state: &BridgeState, request: &mut Request) -> Response<Cursor<Vec<u8>
             match vehicle {
                 Some(v) => {
                     let _ = v.poll();
-                    json_response(&TelemetryDto::from_state(&connection, &v.snapshot()))
+                    json_response(&TelemetrySnapshot::from_state(&connection, &v.snapshot()))
                 }
-                None => json_response(&TelemetryDto::disconnected(&connection)),
+                None => json_response(&TelemetrySnapshot::disconnected(&connection)),
             }
         }
         (Method::Post, "/connect") => {
@@ -184,7 +134,7 @@ fn handle(state: &BridgeState, request: &mut Request) -> Response<Cursor<Vec<u8>
                     let arc = Arc::new(vehicle);
                     *state.connection.lock().unwrap() = connection.clone();
                     *state.vehicle.lock().unwrap() = Some(Arc::clone(&arc));
-                    json_response(&TelemetryDto::from_state(&connection, &snap))
+                    json_response(&TelemetrySnapshot::from_state(&connection, &snap))
                 }
                 Err(e) => text_error(500, e.to_string()),
             }
