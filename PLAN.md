@@ -53,7 +53,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - In-repo Docker SITL + smoke scripts
 - Decision log for minor choices
 
-### Section 1 — Vehicle state & command API _(current)_
+### Section 1 — Vehicle state & command API _(done)_
 
 - Typed vehicle state (mode, armed, position, attitude, battery, GPS)
 - Request/rate-limit telemetry streams
@@ -61,7 +61,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Connection lifecycle (connect / disconnect / reconnect)
 - Unit test harness (`./scripts/test.sh`) + optional live SITL tests
 
-### Section 2 — Parameters
+### Section 2 — Parameters _(current)_
 
 - Download full parameter set
 - Read/write single params
@@ -129,6 +129,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 | 2026-08-12 | CLI default connection = Docker SITL TCP                                            | Matches day-to-day loop; UDP `14550` still available via `--connection`.                                                                                                  |
 | 2026-08-12 | Pure `VehicleState::apply` + command builders unit-tested                           | Fast feedback without SITL; live checks gated by `GCS_SITL_TEST=1`.                                                                                                       |
 | 2026-08-12 | ArduCopter modes via `MAV_CMD_DO_SET_MODE`                                          | Matches common GCS practice; mode map limited to copter.                                                                                                                  |
+| 2026-08-12 | `.param` files use Mission Planner `NAME,value` lines                               | Simple, ArduPilot-common; QGC multi-column format can be added later if needed.                                                                                           |
 
 ---
 
@@ -195,10 +196,20 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [ ] Explicit reconnect / clean disconnect API polish (Drop stops HB thread today)
 - [ ] Wait-for-COMMAND_ACK helpers (currently fire-and-observe)
 
+### Section 2
+
+- [x] `ParamStore` + PARAM_VALUE ingest
+- [x] Download full list (`PARAM_REQUEST_LIST`)
+- [x] Get / set single params
+- [x] Mission Planner–style `.param` export / apply
+- [x] CLI: `params download|get|set|list|export|apply`
+- [x] Verified on SITL (1176 params downloaded; `RTL_ALT` get/set)
+
 ### Notes (2026-08-12)
 
 - Workspace builds on WSL with `rustc`/`cargo` 1.97.
-- Local unit tests cover mode parsing, state apply, and command builders; UDP round-trip covers encode/send/recv.
-- Live SITL verified for telemetry + `mode GUIDED`.
+- Local unit tests cover mode parsing, state apply, command builders, and param file I/O.
+- Live SITL verified for telemetry, `mode GUIDED`, and parameters.
+- `.param` format assumed: `NAME,value` lines (Mission Planner–style); documented in decision log.
 - `REQUEST_DATA_STREAM` still used intentionally; may switch to `MAV_CMD_SET_MESSAGE_INTERVAL` later.
 - mavlink crate pinned at **0.18**.

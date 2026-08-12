@@ -4,6 +4,7 @@ pub mod commands;
 pub mod error;
 pub mod messages;
 pub mod mode;
+pub mod params;
 pub mod state;
 pub mod vehicle;
 
@@ -14,6 +15,7 @@ pub use messages::{
     DEFAULT_CONNECTION, DEFAULT_SITL_CONNECTION, GCS_COMPONENT_ID, GCS_SYSTEM_ID,
 };
 pub use mode::CopterMode;
+pub use params::{Param, ParamFileError, ParamStore};
 pub use state::{Attitude, Battery, Gps, Position, VehicleState};
 pub use vehicle::Vehicle;
 

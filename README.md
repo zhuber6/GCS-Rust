@@ -6,12 +6,11 @@ See [PLAN.md](PLAN.md) for the full roadmap.
 
 ## Status
 
-Section 0 (link) and Section 1 (vehicle state + commands) are in progress/done:
+Sections 0–2 are working against Docker SITL:
 
-- Connect over MAVLink (`tcpout` / `udpin` / …)
-- Typed `VehicleState` (mode, armed, position, attitude, battery, GPS)
-- Commands: arm/disarm, set mode, takeoff, RTL, land
-- Docker ArduPilot SITL harness in-repo
+- MAVLink connect + telemetry
+- Typed vehicle state + flight commands
+- Parameter download / get / set / `.param` export
 
 ## Tests (run after big changes)
 
@@ -28,7 +27,8 @@ Fast path without scripts: `cargo test --workspace`
 ./scripts/sitl_up.sh
 cargo run -p gcs_cli -- monitor
 cargo run -p gcs_cli -- mode GUIDED
-cargo run -p gcs_cli -- arm          # real arm command — SITL only unless you mean it
+cargo run -p gcs_cli -- params get RTL_ALT
+cargo run -p gcs_cli -- params download
 ./scripts/sitl_down.sh
 ```
 
@@ -46,14 +46,21 @@ cargo run -p gcs_cli -- arm | disarm
 cargo run -p gcs_cli -- takeoff 10
 cargo run -p gcs_cli -- rtl
 cargo run -p gcs_cli -- land
+
+cargo run -p gcs_cli -- params download
+cargo run -p gcs_cli -- params get RTL_ALT
+cargo run -p gcs_cli -- params set RTL_ALT 1500
+cargo run -p gcs_cli -- params list --filter RTL
+cargo run -p gcs_cli -- params export /tmp/sitl.param
+cargo run -p gcs_cli -- params apply /tmp/sitl.param
 ```
 
 ## Layout
 
-| Path                | Role                                            |
-| ------------------- | ----------------------------------------------- |
-| `crates/gcs_core`   | Vehicle session, state, modes, command builders |
-| `crates/gcs_cli`    | CLI for monitor + commands                      |
-| `sitl/`             | Docker Compose + optional local SITL Dockerfile |
-| `scripts/test.sh`   | Unit/clippy harness (+ optional SITL)           |
-| `scripts/sitl_*.sh` | Start / stop / smoke-test SITL                  |
+| Path | Role |
+|------|------|
+| `crates/gcs_core` | Vehicle session, state, modes, commands, params |
+| `crates/gcs_cli` | CLI for monitor + commands + params |
+| `sitl/` | Docker Compose + optional local SITL Dockerfile |
+| `scripts/test.sh` | Unit/clippy harness (+ optional SITL) |
+| `scripts/sitl_*.sh` | Start / stop / smoke-test SITL |

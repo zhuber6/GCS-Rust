@@ -120,6 +120,13 @@ pub fn summarize_message(header: &MavHeader, msg: &MavMessage) -> Option<String>
             "COMMAND_ACK sys={} command={:?} result={:?}",
             header.system_id, ack.command, ack.result
         )),
+        MavMessage::PARAM_VALUE(p) => {
+            let name = crate::params::param_id_to_string(&p.param_id);
+            Some(format!(
+                "PARAM_VALUE sys={} {name}={} idx={}/{} type={:?}",
+                header.system_id, p.param_value, p.param_index, p.param_count, p.param_type
+            ))
+        }
         _ => None,
     }
 }

@@ -20,4 +20,12 @@ pub enum GcsError {
     HeartbeatTimeout,
     #[error("unknown flight mode: {0}")]
     UnknownMode(String),
+    #[error("timed out waiting for parameters ({have}/{expected:?})")]
+    ParamDownloadTimeout { have: usize, expected: Option<u16> },
+    #[error("timed out waiting for parameter `{0}`")]
+    ParamTimeout(String),
+    #[error("parameter `{0}` not found in local store (download or fetch first)")]
+    ParamNotFound(String),
+    #[error("parameter file error: {0}")]
+    ParamFile(#[from] crate::params::ParamFileError),
 }

@@ -24,11 +24,11 @@ if [[ "${GCS_SITL_TEST:-}" == "1" ]]; then
   echo "==> SITL ignored integration test"
   GCS_SITL_TEST=1 cargo test -p gcs_core --test sitl_vehicle -- --ignored --nocapture
 
-  echo "==> SITL mode command via gcs_cli (GUIDED)"
-  timeout --signal=INT 20 cargo run -q -p gcs_cli -- --connection tcpout:127.0.0.1:5760 mode GUIDED \
-    | tee /tmp/gcs_mode_out.txt
-  grep -E "sent SET_MODE GUIDED|mode=GUIDED|COMMAND_ACK" /tmp/gcs_mode_out.txt >/dev/null
-  echo "PASS: mode GUIDED command path exercised against SITL"
+  echo "==> SITL params get via gcs_cli"
+  timeout --signal=INT 30 cargo run -q -p gcs_cli -- --connection tcpout:127.0.0.1:5760 params get RTL_ALT \
+    | tee /tmp/gcs_param_out.txt
+  grep -E "RTL_ALT =" /tmp/gcs_param_out.txt >/dev/null
+  echo "PASS: params get RTL_ALT against SITL"
 fi
 
 echo

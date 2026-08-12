@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
 
@@ -49,6 +50,31 @@ enum Command {
         #[arg(long, default_value_t = 10)]
         seconds: u64,
     },
+    /// Parameter download / get / set / export
+    #[command(subcommand)]
+    Params(ParamsCmd),
+}
+
+#[derive(Debug, Subcommand)]
+enum ParamsCmd {
+    /// Download the full parameter list from the vehicle
+    Download {
+        #[arg(long, default_value_t = 60)]
+        timeout_secs: u64,
+    },
+    /// Fetch and print one parameter by name
+    Get { name: String },
+    /// Set one parameter (reads type from vehicle when possible)
+    Set { name: String, value: f32 },
+    /// List locally known params (download first), optional substring filter
+    List {
+        #[arg(long)]
+        filter: Option<String>,
+    },
+    /// Export local store to a Mission Planner–style `.param` file
+    Export { path: PathBuf },
+    /// Apply a `.param` file to the vehicle (sets each value)
+    Apply { path: PathBuf },
 }
 
 fn main() -> ExitCode {
@@ -150,8 +176,78 @@ fn run(connection: &str, state_hz: u64, cmd: Command) -> Result<(), gcs_core::Gc
                 Some(state_every),
             )?;
         }
+        Command::Params(p) => run_params(&vehicle, p)?,
     }
 
+    Ok(())
+}
+
+fn run_params(vehicle: &Vehicle, cmd: ParamsCmd) -> Result<(), gcs_core::GcsError> {
+    match cmd {
+        ParamsCmd::Download { timeout_secs } => {
+            println!("downloading parameters…");
+            let store = vehicle.download_params(
+                Duration::from_secs(timeout_secs),
+                |have, exp| match exp {
+                    Some(n) => eprintln!("  … {have}/{n}"),
+                    None => eprintln!("  … {have}/?"),
+                },
+            )?;
+            println!("downloaded {} parameters", store.len());
+        }
+        ParamsCmd::Get { name } => {
+            let p = vehicle.fetch_param(&name, Duration::from_secs(5))?;
+            println!(
+                "{} = {} ({:?}, idx={})",
+                p.name, p.value, p.param_type, p.index
+            );
+        }
+        ParamsCmd::Set { name, value } => {
+            let p = vehicle.set_param(&name, value, Duration::from_secs(5))?;
+            println!(
+                "set {} = {} (confirmed {:?})",
+                p.name, p.value, p.param_type
+            );
+        }
+        ParamsCmd::List { filter } => {
+            let store = vehicle.params_snapshot();
+            if store.is_empty() {
+                eprintln!("local store empty — run `params download` first (or `params get`)");
+            }
+            let filter = filter.map(|s| s.to_ascii_uppercase());
+            let mut n = 0usize;
+            for p in store.iter() {
+                if let Some(f) = &filter {
+                    if !p.name.contains(f) {
+                        continue;
+                    }
+                }
+                println!("{} = {}", p.name, p.value);
+                n += 1;
+            }
+            println!("({n} shown, {} in store)", store.len());
+        }
+        ParamsCmd::Export { path } => {
+            // Ensure we have params.
+            if vehicle.params_snapshot().is_empty() {
+                println!("store empty — downloading first…");
+                let _ =
+                    vehicle.download_params(Duration::from_secs(60), |have, exp| match exp {
+                        Some(n) => eprintln!("  … {have}/{n}"),
+                        None => eprintln!("  … {have}/?"),
+                    })?;
+            }
+            vehicle.export_params(&path)?;
+            println!("wrote {}", path.display());
+        }
+        ParamsCmd::Apply { path } => {
+            let n =
+                vehicle.apply_param_file(&path, Duration::from_secs(5), |name, want, got| {
+                    println!("{name}: wrote {want} -> got {}", got.value);
+                })?;
+            println!("applied {n} parameters from {}", path.display());
+        }
+    }
     Ok(())
 }
 
