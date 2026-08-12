@@ -127,6 +127,23 @@ pub fn summarize_message(header: &MavHeader, msg: &MavMessage) -> Option<String>
                 header.system_id, p.param_value, p.param_index, p.param_count, p.param_type
             ))
         }
+        MavMessage::MISSION_COUNT(c) => Some(format!(
+            "MISSION_COUNT sys={} count={}",
+            header.system_id, c.count
+        )),
+        MavMessage::MISSION_ITEM_INT(i) => Some(format!(
+            "MISSION_ITEM_INT sys={} seq={} cmd={:?} lat={:.7} lon={:.7} alt={:.1}",
+            header.system_id,
+            i.seq,
+            i.command,
+            i.x as f64 / 1e7,
+            i.y as f64 / 1e7,
+            i.z
+        )),
+        MavMessage::MISSION_ACK(a) => Some(format!(
+            "MISSION_ACK sys={} result={:?}",
+            header.system_id, a.mavtype
+        )),
         _ => None,
     }
 }

@@ -29,6 +29,13 @@ if [[ "${GCS_SITL_TEST:-}" == "1" ]]; then
     | tee /tmp/gcs_param_out.txt
   grep -E "RTL_ALT =" /tmp/gcs_param_out.txt >/dev/null
   echo "PASS: params get RTL_ALT against SITL"
+
+  echo "==> SITL mission upload-demo + download"
+  timeout --signal=INT 60 cargo run -q -p gcs_cli -- mission clear >/dev/null
+  timeout --signal=INT 60 cargo run -q -p gcs_cli -- mission upload-demo --alt-m 20 \
+    | tee /tmp/gcs_mission_out.txt
+  grep -E "upload complete|Mission \\(4 items\\)" /tmp/gcs_mission_out.txt >/dev/null
+  echo "PASS: mission upload-demo against SITL"
 fi
 
 echo

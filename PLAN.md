@@ -38,7 +38,24 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 └─────────────────────────────────────────────────────────┘
 ```
 
-**Iteration 0:** Rust CLI only (optional tiny status printout). No Tauri yet.
+**Current backend layering (keep this as the system grows):**
+
+| Layer | Modules | Responsibility |
+|-------|---------|----------------|
+| Domain / pure | `state`, `mode`, `params`, `mission`, `commands` | Types, validation, message builders — unit-test without I/O |
+| Transport | `messages` | Connection strings, GCS heartbeat, summarize |
+| Session facade | `vehicle/` (`mod`, `flight`, `params_ops`, `mission_ops`) | Owns the link; sequences send/recv; thin APIs |
+| CLI / future UI | `gcs_cli`, later Tauri | Call `Vehicle` only — no MAVLink details in UI |
+
+**Design rules (ongoing):**
+
+1. Put new protocol knowledge in domain modules with unit tests first.
+2. Keep `Vehicle` methods orchestration-only (timeouts, progress callbacks, store updates).
+3. Prefer small focused files over growing god-modules (`vehicle.rs` was split for this reason).
+4. Gate live SITL checks behind `GCS_SITL_TEST=1`; default `./scripts/test.sh` stays fast.
+5. Document minor assumptions in the decision log; stop for system-level redesigns.
+
+**CLI-only for now.** Tauri arrives in Section 4 once the backend API is stable.
 
 ---
 
@@ -61,13 +78,13 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Connection lifecycle (connect / disconnect / reconnect)
 - Unit test harness (`./scripts/test.sh`) + optional live SITL tests
 
-### Section 2 — Parameters _(current)_
+### Section 2 — Parameters _(done)_
 
 - Download full parameter set
 - Read/write single params
 - Persist/export `.param`-style files (optional)
 
-### Section 3 — Missions
+### Section 3 — Missions _(current)_
 
 - Upload / download / clear mission items
 - Home handling (ArduPilot seq=0 conventions)
@@ -130,6 +147,9 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 | 2026-08-12 | Pure `VehicleState::apply` + command builders unit-tested                           | Fast feedback without SITL; live checks gated by `GCS_SITL_TEST=1`.                                                                                                       |
 | 2026-08-12 | ArduCopter modes via `MAV_CMD_DO_SET_MODE`                                          | Matches common GCS practice; mode map limited to copter.                                                                                                                  |
 | 2026-08-12 | `.param` files use Mission Planner `NAME,value` lines                               | Simple, ArduPilot-common; QGC multi-column format can be added later if needed.                                                                                           |
+| 2026-08-12 | Split `vehicle/` into session + ops modules                                         | Keeps growth maintainable: domain pure, Vehicle orchestrates only.                                                                                                        |
+| 2026-08-12 | Missions use `MISSION_ITEM_INT` only                                                | Preferred MAVLink path; ArduPilot accepts INT. Float `MISSION_ITEM` not required for SITL.                                                                                |
+| 2026-08-12 | ArduPilot may rewrite seq0 home frame/alt on download                               | Expected FC behavior; compare WP seq≥1 for upload verification, treat home as FC-owned.                                                                                   |
 
 ---
 
@@ -205,11 +225,20 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] CLI: `params download|get|set|list|export|apply`
 - [x] Verified on SITL (1176 params downloaded; `RTL_ALT` get/set)
 
+### Section 3
+
+- [x] `Mission` / `MissionItem` domain + validation
+- [x] Download / upload / clear via `MISSION_*_INT`
+- [x] Demo mission helper (`Mission::demo_around`)
+- [x] CLI: `mission download|upload-demo|clear|show`
+- [x] Refactor: `vehicle/` split (`flight`, `params_ops`, `mission_ops`) + architecture notes in PLAN
+- [x] Verified on SITL (clear → upload 4 items → download)
+
 ### Notes (2026-08-12)
 
 - Workspace builds on WSL with `rustc`/`cargo` 1.97.
-- Local unit tests cover mode parsing, state apply, command builders, and param file I/O.
-- Live SITL verified for telemetry, `mode GUIDED`, and parameters.
-- `.param` format assumed: `NAME,value` lines (Mission Planner–style); documented in decision log.
+- Layering: domain modules stay I/O-free and unit-tested; `Vehicle` only sequences protocol.
+- Live SITL verified for telemetry, modes, parameters, and missions.
+- `.param` format: `NAME,value` lines. Missions: INT protocol; FC may alter home (seq0) on readback.
 - `REQUEST_DATA_STREAM` still used intentionally; may switch to `MAV_CMD_SET_MESSAGE_INTERVAL` later.
 - mavlink crate pinned at **0.18**.

@@ -28,4 +28,12 @@ pub enum GcsError {
     ParamNotFound(String),
     #[error("parameter file error: {0}")]
     ParamFile(#[from] crate::params::ParamFileError),
+    #[error("mission error: {0}")]
+    Mission(#[from] crate::mission::MissionError),
+    #[error("timed out during mission {phase} ({have}/{expected:?})")]
+    MissionTimeout {
+        phase: &'static str,
+        have: usize,
+        expected: Option<u16>,
+    },
 }

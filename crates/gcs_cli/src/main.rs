@@ -3,7 +3,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
-use gcs_core::{CopterMode, Vehicle, DEFAULT_SITL_CONNECTION};
+use gcs_core::{CopterMode, Mission, Vehicle, DEFAULT_SITL_CONNECTION};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -53,6 +53,9 @@ enum Command {
     /// Parameter download / get / set / export
     #[command(subcommand)]
     Params(ParamsCmd),
+    /// Mission download / upload / clear / demo
+    #[command(subcommand)]
+    Mission(MissionCmd),
 }
 
 #[derive(Debug, Subcommand)]
@@ -75,6 +78,29 @@ enum ParamsCmd {
     Export { path: PathBuf },
     /// Apply a `.param` file to the vehicle (sets each value)
     Apply { path: PathBuf },
+}
+
+#[derive(Debug, Subcommand)]
+enum MissionCmd {
+    /// Download mission items from the vehicle
+    Download {
+        #[arg(long, default_value_t = 30)]
+        timeout_secs: u64,
+    },
+    /// Clear all mission items
+    Clear {
+        #[arg(long, default_value_t = 10)]
+        timeout_secs: u64,
+    },
+    /// Upload a small demo mission around current/home location (SITL-friendly)
+    UploadDemo {
+        #[arg(long, default_value_t = 20.0)]
+        alt_m: f32,
+        #[arg(long, default_value_t = 30)]
+        timeout_secs: u64,
+    },
+    /// Show last mission held in the local Vehicle session
+    Show,
 }
 
 fn main() -> ExitCode {
@@ -177,6 +203,7 @@ fn run(connection: &str, state_hz: u64, cmd: Command) -> Result<(), gcs_core::Gc
             )?;
         }
         Command::Params(p) => run_params(&vehicle, p)?,
+        Command::Mission(m) => run_mission(&vehicle, m)?,
     }
 
     Ok(())
@@ -246,6 +273,51 @@ fn run_params(vehicle: &Vehicle, cmd: ParamsCmd) -> Result<(), gcs_core::GcsErro
                     println!("{name}: wrote {want} -> got {}", got.value);
                 })?;
             println!("applied {n} parameters from {}", path.display());
+        }
+    }
+    Ok(())
+}
+
+fn run_mission(vehicle: &Vehicle, cmd: MissionCmd) -> Result<(), gcs_core::GcsError> {
+    match cmd {
+        MissionCmd::Download { timeout_secs } => {
+            println!("downloading mission…");
+            let mission = vehicle
+                .download_mission(Duration::from_secs(timeout_secs), |have, total| {
+                    eprintln!("  … {have}/{total}")
+                })?;
+            println!("{mission}");
+        }
+        MissionCmd::Clear { timeout_secs } => {
+            vehicle.clear_mission(Duration::from_secs(timeout_secs))?;
+            println!("mission cleared");
+        }
+        MissionCmd::UploadDemo {
+            alt_m,
+            timeout_secs,
+        } => {
+            // Prefer vehicle position; fall back to SITL default home used in docker image.
+            let snap = vehicle.snapshot();
+            let (lat, lon) = snap
+                .position
+                .map(|p| (p.lat_deg, p.lon_deg))
+                .unwrap_or((42.3898, -71.1476));
+            let mission = Mission::demo_around(lat, lon, alt_m);
+            println!("uploading demo mission around {lat:.6},{lon:.6} alt={alt_m}m");
+            vehicle.upload_mission(
+                &mission,
+                Duration::from_secs(timeout_secs),
+                |have, total| eprintln!("  … item {have}/{total}"),
+            )?;
+            println!("upload complete:\n{mission}");
+        }
+        MissionCmd::Show => {
+            let mission = vehicle.mission_snapshot();
+            if mission.is_empty() {
+                println!("local mission empty — run `mission download` or `mission upload-demo`");
+            } else {
+                println!("{mission}");
+            }
         }
     }
     Ok(())
