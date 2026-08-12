@@ -1,0 +1,11 @@
+[package]
+name = "gcs_core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Core MAVLink ground-control logic for single-drone GCS"
+
+[dependencies]
+mavlink = { workspace = true }
+thiserror = { workspace = true }

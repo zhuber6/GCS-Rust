@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/gcs_core", "crates/gcs_cli"]
+default-members = ["crates/gcs_cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Zach"]
+
+[workspace.dependencies]
+mavlink = { version = "0.18", default-features = false, features = [
+    "std",
+    "transport-udp",
+    "transport-tcp",
+    "dialect-ardupilotmega",
+] }
+clap = { version = "4", features = ["derive"] }
+thiserror = "2"

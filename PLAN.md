@@ -152,8 +152,17 @@ cargo run -p gcs_cli -- --connection udpin:0.0.0.0:14550
 ## Progress
 
 - [x] PLAN.md created
-- [ ] Rust toolchain / workspace scaffold
-- [ ] MAVLink UDP/TCP connect + receive loop
-- [ ] GCS heartbeat + request streams / basic command
-- [ ] README for running against SITL
-- [ ] Verified against live SITL (or documented blocker)
+- [x] Rust toolchain / workspace scaffold (`gcs_core` + `gcs_cli`, mavlink 0.18)
+- [x] MAVLink UDP/TCP connect + receive loop
+- [x] GCS heartbeat + request streams / basic command
+- [x] README for running against SITL
+- [x] UDP MAVLink round-trip smoke test (no SITL)
+- [ ] Verified against live SITL (blocker: `sim_vehicle.py` not installed here)
+
+### Section 0 notes (2026-08-12)
+
+- Workspace builds on WSL with `rustc`/`cargo` 1.97.
+- Live SITL not present on this machine yet (`sim_vehicle.py` not found). CLI is ready; verification pending when SITL is available.
+- Local `crates/gcs_core/tests/udp_roundtrip.rs` proves encode/send/recv of HEARTBEAT over UDP.
+- `REQUEST_DATA_STREAM` is deprecated in MAVLink XML but still used intentionally for iteration 0 (ArduPilot honors it). May switch to `MAV_CMD_SET_MESSAGE_INTERVAL` in Section 1.
+- mavlink crate pinned at **0.18** (features renamed to `dialect-ardupilotmega`, `transport-udp`, etc.).
