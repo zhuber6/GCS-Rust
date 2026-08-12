@@ -14,7 +14,8 @@
       {
         "title": "GCS Rust — minimal",
         "width": 920,
-        "height": 640
+        "height": 640,
+        "center": true
       }
     ],
     "security": {

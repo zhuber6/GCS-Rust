@@ -1,21 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
-import { invoke } from "@tauri-apps/api/core";
-import { listen } from "@tauri-apps/api/event";
+import {
+  apiModeLabel,
+  call,
+  isTauri,
+  subscribeTelemetry,
+  type Telemetry,
+} from "./bridge";
 import "./App.css";
-
-type Telemetry = {
-  connected: boolean;
-  connection: string;
-  systemId: number | null;
-  componentId: number | null;
-  mode: string;
-  armed: boolean;
-  latDeg: number | null;
-  lonDeg: number | null;
-  altRelM: number | null;
-  voltageV: number | null;
-  summary: string;
-};
 
 const emptyTelemetry = (connection: string): Telemetry => ({
   connected: false,
@@ -46,18 +37,23 @@ function App() {
   const [status, setStatus] = useState("Ready");
 
   useEffect(() => {
-    invoke<string>("default_connection")
+    call<string>("default_connection")
       .then((c) => {
         setConnection(c);
         setTelemetry(emptyTelemetry(c));
       })
       .catch(() => {});
 
-    const unlisten = listen<Telemetry>("telemetry", (event) => {
-      setTelemetry(event.payload);
+    let active = true;
+    let stop: (() => void) | undefined;
+    subscribeTelemetry((t) => {
+      if (active) setTelemetry(t);
+    }).then((unsub) => {
+      stop = unsub;
     });
     return () => {
-      unlisten.then((f) => f());
+      active = false;
+      stop?.();
     };
   }, []);
 
@@ -80,11 +76,18 @@ function App() {
     <main className="app">
       <header className="header">
         <div>
-          <p className="eyebrow">gcs_rust</p>
+          <p className="eyebrow">gcs_rust · {apiModeLabel()}</p>
           <h1>Ground Control (minimal)</h1>
         </div>
         <p className="status">{status}</p>
       </header>
+
+      {!isTauri() ? (
+        <p className="hint banner">
+          Browser mode. Start the bridge with <code>cargo run -p gcs_cli -- serve</code>{" "}
+          (or <code>./scripts/ui_browser.sh</code>), then connect below.
+        </p>
+      ) : null}
 
       <section className="panel">
         <h2>Connection</h2>
@@ -100,7 +103,7 @@ function App() {
               disabled={busy}
               onClick={() =>
                 run("Connecting", async () => {
-                  const t = await invoke<Telemetry>("connect", { connection });
+                  const t = await call<Telemetry>("connect", { connection });
                   setTelemetry(t);
                 })
               }
@@ -112,7 +115,7 @@ function App() {
               disabled={busy}
               onClick={() =>
                 run("Disconnecting", async () => {
-                  await invoke("disconnect");
+                  await call("disconnect");
                   setTelemetry(emptyTelemetry(connection));
                 })
               }
@@ -158,19 +161,19 @@ function App() {
       <section className="panel">
         <h2>Commands</h2>
         <div className="row wrap">
-          <button disabled={busy || !telemetry.connected} onClick={() => run("ARM", () => invoke("arm"))}>
+          <button disabled={busy || !telemetry.connected} onClick={() => run("ARM", () => call("arm"))}>
             Arm
           </button>
           <button
             disabled={busy || !telemetry.connected}
-            onClick={() => run("DISARM", () => invoke("disarm"))}
+            onClick={() => run("DISARM", () => call("disarm"))}
           >
             Disarm
           </button>
-          <button disabled={busy || !telemetry.connected} onClick={() => run("RTL", () => invoke("rtl"))}>
+          <button disabled={busy || !telemetry.connected} onClick={() => run("RTL", () => call("rtl"))}>
             RTL
           </button>
-          <button disabled={busy || !telemetry.connected} onClick={() => run("LAND", () => invoke("land"))}>
+          <button disabled={busy || !telemetry.connected} onClick={() => run("LAND", () => call("land"))}>
             Land
           </button>
         </div>
@@ -184,7 +187,7 @@ function App() {
           <button
             disabled={busy || !telemetry.connected}
             onClick={() =>
-              run(`SET_MODE ${modeInput}`, () => invoke("set_mode", { mode: modeInput }))
+              run(`SET_MODE ${modeInput}`, () => call("set_mode", { mode: modeInput }))
             }
           >
             Set mode

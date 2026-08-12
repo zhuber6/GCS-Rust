@@ -96,6 +96,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Connect/disconnect from UI
 - Live telemetry panel (text is fine)
 - Send a few commands from buttons
+- Browser + HTTP bridge for day-to-day UI; Windows Tauri binary later for deploy
 
 ### Section 5 — Map & HUD
 
@@ -263,7 +264,8 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] Scaffold `gcs_app` (Tauri 2 + React/TS)
 - [x] Connect / disconnect + live `telemetry` events
 - [x] Minimal panel: mode/arm/position/battery + arm/disarm/mode/RTL/land
-- [ ] Run `npm run tauri dev` on this machine (needs WebKit system packages — see `gcs_app/README.md`)
+- [x] Browser dev UI: `gcs_cli serve` + `./scripts/ui_browser.sh`
+- [ ] Windows desktop binary (Tauri build / installable) for real deploy
 
 ### Notes (2026-08-12)
 
@@ -273,3 +275,4 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - `.param` format: `NAME,value` lines. Missions: INT protocol; FC may alter home (seq0) on readback.
 - `REQUEST_DATA_STREAM` still used intentionally; may switch to `MAV_CMD_SET_MESSAGE_INTERVAL` later.
 - mavlink crate pinned at **0.18**.
+- Day-to-day UI: browser + HTTP bridge. Native Tauri is for real desktops; Windows binary is the planned ship path.

@@ -1,3 +1,5 @@
+mod serve;
+
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Duration;
@@ -56,6 +58,11 @@ enum Command {
     /// Mission download / upload / clear / demo
     #[command(subcommand)]
     Mission(MissionCmd),
+    /// HTTP bridge for browser UI development
+    Serve {
+        #[arg(long, default_value = "127.0.0.1:8787")]
+        bind: String,
+    },
 }
 
 #[derive(Debug, Subcommand)]
@@ -106,6 +113,14 @@ enum MissionCmd {
 fn main() -> ExitCode {
     let args = Args::parse();
     let cmd = args.command.unwrap_or(Command::Monitor);
+
+    if let Command::Serve { bind } = &cmd {
+        if let Err(e) = serve::run_bridge(bind) {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+        return ExitCode::SUCCESS;
+    }
 
     if let Err(e) = run(&args.connection, args.state_hz, cmd) {
         eprintln!("error: {e}");
@@ -204,6 +219,7 @@ fn run(connection: &str, state_hz: u64, cmd: Command) -> Result<(), gcs_core::Gc
         }
         Command::Params(p) => run_params(&vehicle, p)?,
         Command::Mission(m) => run_mission(&vehicle, m)?,
+        Command::Serve { .. } => unreachable!("serve handled in main"),
     }
 
     Ok(())

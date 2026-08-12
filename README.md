@@ -24,13 +24,21 @@ cargo run -p gcs_cli -- monitor
 cargo run -p gcs_cli -- mission upload-demo
 ```
 
-## Desktop UI (Tauri)
+## Desktop UI
+
+Dev UI (browser + HTTP bridge):
+
+```bash
+./scripts/sitl_up.sh          # optional, for a live vehicle
+./scripts/ui_browser.sh
+# open http://localhost:1420
+```
+
+Native Tauri (Linux desktop today; Windows binary later):
 
 ```bash
 # once: install Linux WebKit/GTK deps — see gcs_app/README.md
-cd gcs_app
-npm install
-npm run tauri dev
+./scripts/tauri_dev.sh
 ```
 
 ## Layout

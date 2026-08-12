@@ -1,0 +1,77 @@
+/** Backend bridge: Tauri invoke when available, else HTTP (`gcs_cli serve`). */
+
+export type Telemetry = {
+  connected: boolean;
+  connection: string;
+  systemId: number | null;
+  componentId: number | null;
+  mode: string;
+  armed: boolean;
+  latDeg: number | null;
+  lonDeg: number | null;
+  altRelM: number | null;
+  voltageV: number | null;
+  summary: string;
+};
+
+const API_BASE = import.meta.env.VITE_GCS_API ?? "http://127.0.0.1:8787";
+
+export function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}
+
+export function apiModeLabel(): string {
+  return isTauri() ? "tauri" : "browser/http";
+}
+
+async function httpCall<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  const res = await fetch(`${API_BASE}/${cmd}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(args ?? {}),
+  });
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    try {
+      const parsed = JSON.parse(text) as { error?: string };
+      throw new Error(parsed.error ?? text);
+    } catch (e) {
+      if (e instanceof Error && e.message !== text) throw e;
+      throw new Error(text || res.statusText);
+    }
+  }
+  if (!text) {
+    return undefined as T;
+  }
+  return JSON.parse(text) as T;
+}
+
+export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (isTauri()) {
+    const { invoke } = await import("@tauri-apps/api/core");
+    return invoke<T>(cmd, args);
+  }
+  return httpCall<T>(cmd, args);
+}
+
+export async function subscribeTelemetry(onData: (t: Telemetry) => void): Promise<() => void> {
+  if (isTauri()) {
+    const { listen } = await import("@tauri-apps/api/event");
+    const unlisten = await listen<Telemetry>("telemetry", (event) => onData(event.payload));
+    return () => {
+      unlisten();
+    };
+  }
+
+  const id = window.setInterval(() => {
+    httpCall<Telemetry>("telemetry")
+      .then(onData)
+      .catch(() => {
+        /* bridge may be starting */
+      });
+  }, 250);
+  return () => window.clearInterval(id);
+}
