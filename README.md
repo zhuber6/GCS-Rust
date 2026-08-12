@@ -14,60 +14,58 @@ See [PLAN.md](PLAN.md) for the full roadmap.
 - Request `DATA_STREAM_ALL`
 - Print heartbeats, GPS, attitude, sys status, and status text
 
+**Verified** against Docker ArduPilot SITL (`tcpout:127.0.0.1:5760`).
+
+## Iterative test loop (recommended)
+
+Requires Docker. No separate ArduPilot repo checkout.
+
+```bash
+./scripts/sitl_up.sh              # start ArduCopter SITL on TCP 5760
+./scripts/sitl_smoke.sh           # confirm HEARTBEAT + telemetry
+cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
+./scripts/sitl_down.sh            # stop when done
+```
+
+Details: [sitl/README.md](sitl/README.md).
+
+Optional local SITL image build (slow first time): `./scripts/sitl_up.sh local`
+
 ## Build / run
 
 ```bash
 cargo run -p gcs_cli
-# default: --connection udpin:0.0.0.0:14550
+# default: --connection udpin:0.0.0.0:14550  (Mission Planner–style UDP)
 
+# Docker SITL path (what we use day-to-day):
 cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
-cargo run -p gcs_cli -- --connection udpin:0.0.0.0:14550 --stream-rate 4
 ```
 
-## Connect to ArduPilot SITL
+## Other SITL setups (optional)
 
-Yes — SITL speaks the same MAVLink link Mission Planner uses.
+If you already run ArduPilot outside Docker:
 
-### UDP (default, Mission Planner–compatible)
-
-With MAVProxy (typical `sim_vehicle.py`):
+### UDP (MAVProxy / Mission Planner–compatible)
 
 ```bash
-cd /path/to/ardupilot
 sim_vehicle.py -v ArduCopter --console --map
-```
-
-Then in this repo:
-
-```bash
 cargo run -p gcs_cli -- --connection udpin:0.0.0.0:14550
 ```
 
-MAVProxy usually forwards GCS traffic to UDP `14550` on localhost.
-
-### TCP (no MAVProxy)
+### TCP without MAVProxy
 
 ```bash
 sim_vehicle.py -v ArduCopter --no-mavproxy
 cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 ```
 
-### UDP without MAVProxy
-
-```bash
-sim_vehicle.py -v ArduCopter -A "--serial0=udpclient:127.0.0.1:14550" --no-mavproxy
-cargo run -p gcs_cli -- --connection udpin:0.0.0.0:14550
-```
-
 ## Layout
 
-| Crate | Role |
-|-------|------|
-| `gcs_core` | Connection helpers, heartbeat / stream request, message summaries |
-| `gcs_cli` | Thin CLI for SITL / link testing |
+| Path | Role |
+|------|------|
+| `crates/gcs_core` | Connection helpers, heartbeat / stream request, message summaries |
+| `crates/gcs_cli` | Thin CLI for SITL / link testing |
+| `sitl/` | Docker Compose + optional local Dockerfile for ArduPilot SITL |
+| `scripts/sitl_*.sh` | Start / stop / smoke-test SITL |
 
 Tauri + React arrives in a later section once the backend link is solid.
-
-## Note
-
-ArduPilot SITL is **not** bundled here. Install/build ArduPilot separately, then point `gcs_cli` at it with `--connection`.

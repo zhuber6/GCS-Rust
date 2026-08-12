@@ -116,6 +116,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 | 2026-08-12 | Blocking I/O first; async later | Faster to get a working link; Tokio/async can wait until Tauri integration needs it. |
 | 2026-08-12 | Defer Tauri until backend proves SITL round-trip | User priority: send/receive from Rust first. |
 | 2026-08-12 | Single vehicle (sysid from first heartbeat) | Matches “single mission drones”; multi-vehicle is a later redesign if needed. |
+| 2026-08-12 | Docker SITL as default test harness (`tcpout:127.0.0.1:5760`) | No ArduPilot git checkout for day-to-day iteration; recipe lives under `sitl/`. Prebuilt image for speed; optional in-repo Dockerfile for pinned local builds. |
 
 ---
 
@@ -132,19 +133,28 @@ If anything forces a redesign during Section 0 (e.g. dialect/API mismatch, SITL 
 
 ---
 
-## SITL quick start (to be verified during Section 0)
+## SITL quick start (in-repo Docker — preferred)
 
 ```bash
-# Typical ArduPilot SITL (with MAVProxy; GCS often gets UDP 14550/14551)
+./scripts/sitl_up.sh
+cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
+./scripts/sitl_smoke.sh   # automated HEARTBEAT check
+./scripts/sitl_down.sh
+```
+
+See `sitl/README.md`. Optional: `./scripts/sitl_up.sh local` builds SITL from a pinned ArduPilot tag inside Docker.
+
+### Alternate: external ArduPilot tree
+
+```bash
+# Typical ArduPilot SITL (with MAVProxy; GCS often gets UDP 14550)
 cd ardupilot
 sim_vehicle.py -v ArduCopter --console --map
+cargo run -p gcs_cli -- --connection udpin:0.0.0.0:14550
 
 # Or TCP, no MAVProxy:
 sim_vehicle.py -v ArduCopter --no-mavproxy
-# then: gcs_cli --connection tcpout:127.0.0.1:5760
-
-# This GCS (UDP listen):
-cargo run -p gcs_cli -- --connection udpin:0.0.0.0:14550
+cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 ```
 
 ---
@@ -157,12 +167,13 @@ cargo run -p gcs_cli -- --connection udpin:0.0.0.0:14550
 - [x] GCS heartbeat + request streams / basic command
 - [x] README for running against SITL
 - [x] UDP MAVLink round-trip smoke test (no SITL)
-- [ ] Verified against live SITL (blocker: `sim_vehicle.py` not installed here)
+- [x] In-repo Docker SITL (`sitl/` + `scripts/sitl_*.sh`)
+- [x] Verified against live SITL (Docker `tcpout:127.0.0.1:5760` — HEARTBEAT, GPS, ATTITUDE, SYS_STATUS)
 
 ### Section 0 notes (2026-08-12)
 
 - Workspace builds on WSL with `rustc`/`cargo` 1.97.
-- Live SITL not present on this machine yet (`sim_vehicle.py` not found). CLI is ready; verification pending when SITL is available.
 - Local `crates/gcs_core/tests/udp_roundtrip.rs` proves encode/send/recv of HEARTBEAT over UDP.
+- Live SITL verified via `./scripts/sitl_smoke.sh` against `radarku/ardupilot-sitl` (digest pinned in compose).
 - `REQUEST_DATA_STREAM` is deprecated in MAVLink XML but still used intentionally for iteration 0 (ArduPilot honors it). May switch to `MAV_CMD_SET_MESSAGE_INTERVAL` in Section 1.
 - mavlink crate pinned at **0.18** (features renamed to `dialect-ardupilotmega`, `transport-udp`, etc.).

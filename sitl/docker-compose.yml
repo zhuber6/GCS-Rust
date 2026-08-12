@@ -1,0 +1,35 @@
+# ArduPilot SITL for local GCS iteration.
+# Default: prebuilt image (no ArduPilot git clone needed).
+# Optional local build: docker compose --profile build build sitl-local
+
+services:
+  sitl:
+    # Prebuilt ArduCopter SITL (--no-mavproxy, TCP 5760). No ArduPilot git clone required.
+    # Digest pinned for reproducible pulls; bump intentionally when upgrading.
+    image: radarku/ardupilot-sitl@sha256:2364ae14e190e4cdd5d0839b3a55e6b5c6a980d9ff0000b1be7b8baae6fd50f1
+    container_name: gcs_rust_sitl
+    # Image is linux/amd64; required on some Apple Silicon hosts, fine on WSL2 x86_64.
+    platform: linux/amd64
+    tty: true
+    stdin_open: true
+    ports:
+      # Native SITL TCP MAVLink — gcs_cli --connection tcpout:127.0.0.1:5760
+      - "5760:5760"
+    restart: "no"
+
+  # Optional: build SITL yourself from a pinned ArduPilot tag (slow first time).
+  sitl-local:
+    profiles: ["build"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        COPTER_TAG: Copter-4.5.7
+    image: gcs_rust/ardupilot-sitl:local
+    container_name: gcs_rust_sitl_local
+    platform: linux/amd64
+    tty: true
+    stdin_open: true
+    ports:
+      - "5760:5760"
+    restart: "no"
