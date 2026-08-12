@@ -2,6 +2,7 @@
 resolver = "2"
 members = ["crates/gcs_core", "crates/gcs_cli"]
 default-members = ["crates/gcs_cli"]
+exclude = ["gcs_app/src-tauri"]
 
 [workspace.package]
 version = "0.1.0"

@@ -90,7 +90,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Home handling (ArduPilot seq=0 conventions)
 - Simple mission validation for single-drone WP missions
 
-### Section 4 — Tauri + React shell (minimal) _(next)_
+### Section 4 — Tauri + React shell (minimal) _(current)_
 
 - Scaffold Tauri app
 - Connect/disconnect from UI
@@ -167,6 +167,7 @@ ArduPilot can run Lua scripts from `APM/scripts/` (enable with `SCR_ENABLE=1`). 
 | 2026-08-12 | Missions use `MISSION_ITEM_INT` only                                                | Preferred MAVLink path; ArduPilot accepts INT. Float `MISSION_ITEM` not required for SITL.                                                                                |
 | 2026-08-12 | ArduPilot may rewrite seq0 home frame/alt on download                               | Expected FC behavior; compare WP seq≥1 for upload verification, treat home as FC-owned.                                                                                   |
 | 2026-08-12 | Lua scripts via MAVFTP → `APM/scripts/` (Section 8, deferred)                       | Not mission/param traffic; matches Mission Planner/QGC. Requires `SCR_ENABLE` + reboot.                                                                                    |
+| 2026-08-12 | Tauri keeps blocking `Vehicle` + poll thread                                        | Avoids rewriting `gcs_core` to async for Section 4; emit `telemetry` events to React.                                                                                      |
 
 ---
 
@@ -256,6 +257,13 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [ ] `SCR_ENABLE` + reboot docs / helpers
 - [ ] CLI `scripts …` and later UI panel
 - [ ] SITL verification with a sample Lua script
+
+### Section 4
+
+- [x] Scaffold `gcs_app` (Tauri 2 + React/TS)
+- [x] Connect / disconnect + live `telemetry` events
+- [x] Minimal panel: mode/arm/position/battery + arm/disarm/mode/RTL/land
+- [ ] Run `npm run tauri dev` on this machine (needs WebKit system packages — see `gcs_app/README.md`)
 
 ### Notes (2026-08-12)
 

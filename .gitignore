@@ -5,3 +5,7 @@
 *.swo
 .idea/
 .vscode/
+node_modules/
+dist/
+gcs_app/dist/
+gcs_app/src-tauri/target/

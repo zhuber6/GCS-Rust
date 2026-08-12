@@ -1,53 +1,44 @@
 # gcs_rust
 
-Minimal single-drone ground control system: **Rust MAVLink backend** first, **Tauri + React** UI later.
+Minimal single-drone ground control system: **Rust MAVLink backend** + **Tauri/React UI** (minimal).
 
-See [PLAN.md](PLAN.md) for the full roadmap and architecture/design rules.
+See [PLAN.md](PLAN.md) for the full roadmap (including deferred Lua/MAVFTP as Section 8).
 
 ## Status
 
-Sections 0–3 work against Docker SITL:
+- Backend Sections 0–3: connect, telemetry, commands, params, missions (CLI + SITL)
+- Section 4: minimal Tauri app scaffolded in `gcs_app/`
 
-- MAVLink connect + telemetry
-- Typed vehicle state + flight commands
-- Parameters (download / get / set / `.param`)
-- Missions (download / upload / clear)
-
-## Tests (run after big changes)
+## Tests
 
 ```bash
-./scripts/test.sh                 # fmt + clippy + unit tests
-GCS_SITL_TEST=1 ./scripts/test.sh # also exercises live Docker SITL
+./scripts/test.sh
+GCS_SITL_TEST=1 ./scripts/test.sh
 ```
 
-## Iterative SITL loop
+## CLI + SITL
 
 ```bash
 ./scripts/sitl_up.sh
 cargo run -p gcs_cli -- monitor
 cargo run -p gcs_cli -- mission upload-demo
-cargo run -p gcs_cli -- mission download
-./scripts/sitl_down.sh
 ```
 
-## CLI commands
+## Desktop UI (Tauri)
 
 ```bash
-cargo run -p gcs_cli -- monitor
-cargo run -p gcs_cli -- mode GUIDED
-cargo run -p gcs_cli -- params get RTL_ALT
-cargo run -p gcs_cli -- params download
-cargo run -p gcs_cli -- mission clear
-cargo run -p gcs_cli -- mission upload-demo --alt-m 25
-cargo run -p gcs_cli -- mission download
+# once: install Linux WebKit/GTK deps — see gcs_app/README.md
+cd gcs_app
+npm install
+npm run tauri dev
 ```
 
 ## Layout
 
 | Path | Role |
 |------|------|
-| `crates/gcs_core` | Domain + `Vehicle` session facade |
-| `crates/gcs_core/src/vehicle/` | Link ownership + protocol orchestration |
-| `crates/gcs_cli` | CLI over `Vehicle` |
+| `crates/gcs_core` | Domain + Vehicle session |
+| `crates/gcs_cli` | CLI |
+| `gcs_app/` | Tauri 2 + React UI |
 | `sitl/` | Docker SITL |
-| `scripts/test.sh` | fmt / clippy / tests (+ optional SITL) |
+| `scripts/test.sh` | fmt / clippy / tests |
