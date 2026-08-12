@@ -50,10 +50,10 @@ cargo run -p gcs_cli -- land
 
 ## Layout
 
-| Path | Role |
-|------|------|
-| `crates/gcs_core` | Vehicle session, state, modes, command builders |
-| `crates/gcs_cli` | CLI for monitor + commands |
-| `sitl/` | Docker Compose + optional local SITL Dockerfile |
-| `scripts/test.sh` | Unit/clippy harness (+ optional SITL) |
-| `scripts/sitl_*.sh` | Start / stop / smoke-test SITL |
+| Path                | Role                                            |
+| ------------------- | ----------------------------------------------- |
+| `crates/gcs_core`   | Vehicle session, state, modes, command builders |
+| `crates/gcs_cli`    | CLI for monitor + commands                      |
+| `sitl/`             | Docker Compose + optional local SITL Dockerfile |
+| `scripts/test.sh`   | Unit/clippy harness (+ optional SITL)           |
+| `scripts/sitl_*.sh` | Start / stop / smoke-test SITL                  |

@@ -15,10 +15,10 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 
 ## What runs
 
-| Service | Image | Link |
-|---------|-------|------|
-| `sitl` (default) | `radarku/ardupilot-sitl` | ArduCopter SITL, `--no-mavproxy`, **TCP 5760** |
-| `sitl-local` (optional) | built from `Dockerfile` | Same TCP 5760; builds ArduPilot inside Docker |
+| Service                 | Image                    | Link                                           |
+| ----------------------- | ------------------------ | ---------------------------------------------- |
+| `sitl` (default)        | `radarku/ardupilot-sitl` | ArduCopter SITL, `--no-mavproxy`, **TCP 5760** |
+| `sitl-local` (optional) | built from `Dockerfile`  | Same TCP 5760; builds ArduPilot inside Docker  |
 
 Default connection string for this repo:
 
