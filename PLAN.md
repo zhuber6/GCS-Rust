@@ -55,7 +55,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 4. Gate live SITL checks behind `GCS_SITL_TEST=1`; default `./scripts/test.sh` stays fast.
 5. Document minor assumptions in the decision log; stop for system-level redesigns.
 
-**CLI-only for now.** Tauri arrives in Section 4 once the backend API is stable.
+**CLI + planned Tauri UI.** Lua/MAVFTP is planned as Section 8 (deferred).
 
 ---
 
@@ -84,13 +84,13 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Read/write single params
 - Persist/export `.param`-style files (optional)
 
-### Section 3 — Missions _(current)_
+### Section 3 — Missions _(done)_
 
 - Upload / download / clear mission items
 - Home handling (ArduPilot seq=0 conventions)
 - Simple mission validation for single-drone WP missions
 
-### Section 4 — Tauri + React shell (minimal)
+### Section 4 — Tauri + React shell (minimal) _(next)_
 
 - Scaffold Tauri app
 - Connect/disconnect from UI
@@ -115,6 +115,22 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Logging (tlog-style or structured)
 - Failures, timeouts, link quality
 - Packaging / release
+
+### Section 8 — Onboard Lua scripts (MAVFTP) _(planned, deferred)_
+
+ArduPilot can run Lua scripts from `APM/scripts/` (enable with `SCR_ENABLE=1`). Upload is **not** mission/param protocol — it is filesystem transfer, usually **MAVLink FTP** (same path Mission Planner / QGC use).
+
+**Scope when we get here:**
+
+- MAVFTP client module in `gcs_core` (list / put / get / delete under `APM/scripts/`)
+- Ensure scripting enabled (`SCR_ENABLE`) via existing param API; document reboot requirement
+- CLI: `scripts list|upload|download|delete`
+- Later UI: simple script manager panel
+- SITL notes: scripts dir beside sim / Docker volume; verify with a tiny `hello_world.lua`
+
+**Out of scope initially:** editing Lua in-app, signing scripts, embedding scripts in custom firmware.
+
+**Design note:** keep FTP separate from `mission` / `params` modules; `Vehicle` only orchestrates. Discuss if we hit a system-level FTP/session conflict with the blocking link model.
 
 ---
 
@@ -150,19 +166,19 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 | 2026-08-12 | Split `vehicle/` into session + ops modules                                         | Keeps growth maintainable: domain pure, Vehicle orchestrates only.                                                                                                        |
 | 2026-08-12 | Missions use `MISSION_ITEM_INT` only                                                | Preferred MAVLink path; ArduPilot accepts INT. Float `MISSION_ITEM` not required for SITL.                                                                                |
 | 2026-08-12 | ArduPilot may rewrite seq0 home frame/alt on download                               | Expected FC behavior; compare WP seq≥1 for upload verification, treat home as FC-owned.                                                                                   |
+| 2026-08-12 | Lua scripts via MAVFTP → `APM/scripts/` (Section 8, deferred)                       | Not mission/param traffic; matches Mission Planner/QGC. Requires `SCR_ENABLE` + reboot.                                                                                    |
 
 ---
 
 ## Open / large decisions (discuss before committing)
 
-None blocking iteration 0 yet. Candidates for later:
-
-1. **Async runtime & Tauri boundary** — how much state lives in `gcs_core` vs Tauri commands; event bus shape.
-2. **Mission model** — custom types vs thin MAVLink wrappers; home/seq=0 rules.
+1. **Async runtime & Tauri boundary** — how much state lives in `gcs_core` vs Tauri commands; event bus shape. *(Section 4 will assume: keep blocking `Vehicle` behind a mutex + background poll thread; revisit if that blocks UI.)*
+2. **Mission model** — custom types vs thin MAVLink wrappers; home/seq=0 rules. *(Mostly decided: custom `Mission` types.)*
 3. **Map stack in React** — Leaflet vs MapLibre vs Cesium (affects UI section only).
 4. **Whether to adopt `mavkit`** once we hit mission/param complexity.
+5. **MAVFTP + blocking link** — whether FTP transfers need a dedicated session/queue so they don’t starve telemetry (Section 8).
 
-If anything forces a redesign during Section 0 (e.g. dialect/API mismatch, SITL link semantics), **stop and discuss**.
+If anything forces a redesign, **stop and discuss**.
 
 ---
 
@@ -233,6 +249,13 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] CLI: `mission download|upload-demo|clear|show`
 - [x] Refactor: `vehicle/` split (`flight`, `params_ops`, `mission_ops`) + architecture notes in PLAN
 - [x] Verified on SITL (clear → upload 4 items → download)
+
+### Section 8 (planned)
+
+- [ ] MAVFTP client for `APM/scripts/` (list/upload/download/delete)
+- [ ] `SCR_ENABLE` + reboot docs / helpers
+- [ ] CLI `scripts …` and later UI panel
+- [ ] SITL verification with a sample Lua script
 
 ### Notes (2026-08-12)
 
