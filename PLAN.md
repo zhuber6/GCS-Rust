@@ -111,7 +111,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Upload/download to vehicle
 - Pre-flight checklist lite
 
-### Section 7 — Hardening & hardware _(current)_
+### Section 7 — Hardening & hardware _(mostly done)_
 
 - Serial radio / USB links
 - Logging (tlog-style or structured)
@@ -177,6 +177,7 @@ ArduPilot can run Lua scripts from `APM/scripts/` (enable with `SCR_ENABLE=1`). 
 | 2026-08-13 | Link stale after 3s without HEARTBEAT                                               | Matches typical GCS “lost link” feel; exposed as `linkOk` / `heartbeatAgeMs`.                                                                                             |
 | 2026-08-13 | Flight cmds wait for COMMAND_ACK (IN_PROGRESS keeps waiting)                        | Clearer failures than fire-and-forget; protocol lock avoids poller stealing ACKs.                                                                                         |
 | 2026-08-13 | Session logs: JSONL by default; `.tlog` when path ends in `.tlog`                    | JSONL for grep/diff; binary tlog for Mission Planner Dataflash/tlog replay. Multiple `--log` paths allowed.                                                              |
+| 2026-08-13 | Windows packages via GitHub Actions (`windows-latest`), not WSL cross-compile       | Tauri needs WebView2 + MSVC; CI builds NSIS + `gcs_cli.exe`. Local Windows build documented.                                                                               |
 | 2026-08-12 | Mission editor uploads `NAV_WAYPOINT` items only                                    | Matches single-drone WP missions; downloaded non-WP commands are shown but rewritten on upload.                                                                            |
 | 2026-08-12 | Leaflet OSM + SVG HUD; speeds from `VFR_HUD` with `GLOBAL_POSITION_INT` fallback    | Copters often have no airspeed; still show GS/climb. Home marker from `HOME_POSITION` (else mission seq0).                                                                 |
 
@@ -275,7 +276,7 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] Connect / disconnect + live `telemetry` events
 - [x] Minimal panel: mode/arm/position/battery + arm/disarm/mode/RTL/land
 - [x] Browser dev UI: `gcs_cli serve` + `./scripts/ui_browser.sh`
-- [ ] Windows desktop binary (Tauri build / installable) for real deploy
+- [x] Windows desktop binary (Tauri NSIS via Actions / local MSVC build)
 
 ### Section 5
 
@@ -298,7 +299,7 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] Structured JSONL session log (`SessionLog` + CLI `--log path.jsonl`)
 - [x] Flight commands wait for `COMMAND_ACK` (5s, protocol-locked)
 - [x] Binary Mission Planner `.tlog` writer (`--log foo.tlog`; JSONL for other extensions)
-- [ ] Packaging / Windows release binary
+- [x] Packaging / Windows release binary (GitHub Actions NSIS + gcs_cli.exe; see docs/windows-packaging.md)
 
 ### Notes (2026-08-12)
 

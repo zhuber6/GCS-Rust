@@ -43,7 +43,7 @@ Native Tauri (Linux desktop binary) also needs WebKit/GTK — see `gcs_app/READM
 - Section 4: Tauri app + browser HTTP bridge in `gcs_app/`
 - Section 5: OSM map (vehicle, trail, home) + attitude HUD (incl. speed/climb)
 - Section 6: waypoint list + map editing, upload/download, preflight checklist
-- Section 7 (in progress): serial, link quality, COMMAND_ACK, JSONL/`tlog` `--log`
+- Section 7 (in progress): serial, link quality, COMMAND_ACK, JSONL/`tlog`, Windows packaging CI
 
 ## Tests
 
@@ -72,12 +72,14 @@ Dev UI (browser + HTTP bridge):
 # open http://localhost:1420
 ```
 
-Native Tauri (Linux desktop today; Windows binary later):
+Native Tauri (Linux desktop):
 
 ```bash
 # once: install Linux WebKit/GTK deps — see gcs_app/README.md
 ./scripts/tauri_dev.sh
 ```
+
+**Windows packaging** (NSIS installer + `gcs_cli.exe`): see [docs/windows-packaging.md](docs/windows-packaging.md). Prefer GitHub Actions on `windows-latest` (do not cross-compile Tauri from WSL).
 
 ## Layout
 

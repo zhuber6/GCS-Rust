@@ -34,7 +34,7 @@ See also: https://tauri.app/start/prerequisites/
 # or: cd gcs_app && npm install && npm run tauri dev
 ```
 
-A Windows installable / portable binary is planned later (build on Windows or cross-compile); that is the intended desktop deploy path.
+A Windows installable binary is built via GitHub Actions — see [docs/windows-packaging.md](../docs/windows-packaging.md).
 
 ## Design note
 
