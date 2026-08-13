@@ -22,6 +22,9 @@ export type Telemetry = {
   airspeedMS: number | null;
   groundspeedMS: number | null;
   climbMS: number | null;
+  heartbeatAgeMs: number | null;
+  rxCount: number;
+  linkOk: boolean;
   summary: string;
 };
 
@@ -71,6 +74,9 @@ export function emptyTelemetry(connection: string): Telemetry {
     airspeedMS: null,
     groundspeedMS: null,
     climbMS: null,
+    heartbeatAgeMs: null,
+    rxCount: 0,
+    linkOk: false,
     summary: "disconnected",
   };
 }

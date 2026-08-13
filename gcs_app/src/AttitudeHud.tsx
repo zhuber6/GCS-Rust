@@ -1,6 +1,8 @@
 type Props = {
   mode: string;
   armed: boolean;
+  linkOk: boolean;
+  heartbeatAgeMs: number | null;
   rollDeg: number | null;
   pitchDeg: number | null;
   yawDeg: number | null;
@@ -25,6 +27,8 @@ function normalizeHeading(yaw: number): number {
 export function AttitudeHud({
   mode,
   armed,
+  linkOk,
+  heartbeatAgeMs,
   rollDeg,
   pitchDeg,
   yawDeg,
@@ -40,10 +44,17 @@ export function AttitudeHud({
   // 1 deg pitch ≈ 2.2 px in the 200-tall horizon strip
   const pitchPx = Math.max(-70, Math.min(70, pitch * 2.2));
   const heading = yawDeg == null ? null : normalizeHeading(yawDeg);
+  const linkLabel =
+    heartbeatAgeMs == null
+      ? "NO LINK"
+      : linkOk
+        ? `LINK ${(heartbeatAgeMs / 1000).toFixed(1)}s`
+        : `STALE ${(heartbeatAgeMs / 1000).toFixed(1)}s`;
 
   return (
     <div className="hud">
       <div className="hud-top">
+        <span className={`hud-chip ${linkOk ? "ready" : "armed"}`}>{linkLabel}</span>
         <span className={`hud-chip ${armed ? "armed" : ""}`}>{armed ? "ARMED" : "DISARMED"}</span>
         <span className="hud-chip mode">{mode}</span>
         <span className="hud-chip heading">

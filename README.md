@@ -43,6 +43,7 @@ Native Tauri (Linux desktop binary) also needs WebKit/GTK — see `gcs_app/READM
 - Section 4: Tauri app + browser HTTP bridge in `gcs_app/`
 - Section 5: OSM map (vehicle, trail, home) + attitude HUD (incl. speed/climb)
 - Section 6: waypoint list + map editing, upload/download, preflight checklist
+- Section 7 (in progress): serial links + link-quality telemetry
 
 ## Tests
 
@@ -58,6 +59,8 @@ GCS_SITL_TEST=1 ./scripts/test.sh
 cargo run -p gcs_cli -- monitor
 cargo run -p gcs_cli -- mission upload-demo
 ```
+
+Connection strings: `tcpout:127.0.0.1:5760` (Docker SITL), `udpin:0.0.0.0:14550` (UDP), `serial:/dev/ttyUSB0:57600` (Linux USB radio), `serial:COM3:57600` (Windows).
 
 ## Desktop UI
 

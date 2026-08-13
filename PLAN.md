@@ -111,7 +111,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Upload/download to vehicle
 - Pre-flight checklist lite
 
-### Section 7 — Hardening & hardware _(next)_
+### Section 7 — Hardening & hardware _(current)_
 
 - Serial radio / USB links
 - Logging (tlog-style or structured)
@@ -173,6 +173,8 @@ ArduPilot can run Lua scripts from `APM/scripts/` (enable with `SCR_ENABLE=1`). 
 | 2026-08-12 | Protocol lock on `Vehicle` for mission/param exchanges                              | UI poll thread must not steal `MISSION_*` / `PARAM_*` replies. `poll()` skips while an exchange holds the lock.                                                            |
 | 2026-08-13 | HTTP telemetry uses `try_recv` + background poller; UI does not stack polls         | Blocking TCP `recv` (100ms timeout) plus a single-threaded bridge queued commands behind telemetry, so buttons stayed disabled for tens of seconds.                        |
 | 2026-08-13 | UI adapters clone `Arc<Vehicle>` then drop session mutex before long ops            | Lets the poller call `poll()` during mission/param exchanges; protocol lock still prevents stealing replies.                                                                |
+| 2026-08-13 | Enable mavlink `transport-direct-serial`                                            | Same connection-string path as UDP/TCP for USB radios (`serial:port:baud`).                                                                                               |
+| 2026-08-13 | Link stale after 3s without HEARTBEAT                                               | Matches typical GCS “lost link” feel; exposed as `linkOk` / `heartbeatAgeMs`.                                                                                             |
 | 2026-08-12 | Mission editor uploads `NAV_WAYPOINT` items only                                    | Matches single-drone WP missions; downloaded non-WP commands are shown but rewritten on upload.                                                                            |
 | 2026-08-12 | Leaflet OSM + SVG HUD; speeds from `VFR_HUD` with `GLOBAL_POSITION_INT` fallback    | Copters often have no airspeed; still show GS/climb. Home marker from `HOME_POSITION` (else mission seq0).                                                                 |
 
@@ -286,6 +288,14 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] Mission DTO + HTTP/Tauri download / upload / clear
 - [x] Waypoint list + map click-to-add + drag-to-move
 - [x] Pre-flight checklist lite (link, GPS, battery, mode, mission, disarmed)
+
+### Section 7
+
+- [x] Serial transport enabled (`serial:/dev/ttyUSB0:57600` / `serial:COM3:57600`)
+- [x] Link quality in telemetry (`linkOk`, heartbeat age, `rxCount`) + HUD/preflight
+- [ ] Structured / tlog-style logging
+- [ ] COMMAND_ACK wait helpers / clearer timeouts
+- [ ] Packaging / Windows release binary
 
 ### Notes (2026-08-12)
 

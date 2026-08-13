@@ -238,6 +238,8 @@ function App() {
           <AttitudeHud
             mode={telemetry.mode}
             armed={telemetry.armed}
+            linkOk={telemetry.linkOk}
+            heartbeatAgeMs={telemetry.heartbeatAgeMs}
             rollDeg={telemetry.rollDeg}
             pitchDeg={telemetry.pitchDeg}
             yawDeg={telemetry.yawDeg}

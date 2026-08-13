@@ -11,11 +11,19 @@ function checks(telemetry: Telemetry, mission: Mission): Check[] {
   const volts = telemetry.voltageV ?? 0;
   const wps = mission.items.filter((i) => !i.isHome).length;
   const modeOk = telemetry.mode !== "—" && !telemetry.mode.startsWith("UNKNOWN");
+  const hb =
+    telemetry.heartbeatAgeMs == null
+      ? "no heartbeat"
+      : `${(telemetry.heartbeatAgeMs / 1000).toFixed(1)}s ago · rx=${telemetry.rxCount}`;
   return [
     {
       name: "Link",
-      ok: telemetry.connected,
-      detail: telemetry.connected ? "connected" : "disconnected",
+      ok: telemetry.linkOk,
+      detail: telemetry.connected
+        ? telemetry.linkOk
+          ? `ok · ${hb}`
+          : `stale · ${hb}`
+        : "disconnected",
     },
     {
       name: "GPS",

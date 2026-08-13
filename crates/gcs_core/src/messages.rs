@@ -19,7 +19,13 @@ pub const GCS_SYSTEM_ID: u8 = 255;
 /// Typical GCS component id.
 pub const GCS_COMPONENT_ID: u8 = 190;
 
-/// Open a MAVLink connection string (`udpin:…`, `tcpout:…`, etc.).
+/// Open a MAVLink connection string (`udpin:…`, `tcpout:…`, `serial:…`, etc.).
+///
+/// Examples:
+/// - `tcpout:127.0.0.1:5760` — Docker SITL (default)
+/// - `udpin:0.0.0.0:14550` — UDP listen (Mission Planner–style)
+/// - `serial:/dev/ttyUSB0:57600` — USB serial radio (Linux)
+/// - `serial:COM3:57600` — USB serial radio (Windows)
 pub fn connect(connection: &str) -> Result<Connection<MavMessage>, GcsError> {
     let mut conn =
         mavlink::connect::<MavMessage>(connection).map_err(|source| GcsError::Connect {
