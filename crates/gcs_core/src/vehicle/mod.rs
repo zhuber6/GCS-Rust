@@ -8,7 +8,7 @@ mod mission_ops;
 mod params_ops;
 
 use crate::commands;
-use crate::mavlog::{LogDir, SessionLog};
+use crate::mavlog::{LogDir, MavLogger};
 use crate::messages::{connect, gcs_header, gcs_heartbeat, summarize_message};
 use crate::mission::Mission;
 use crate::params::{self, ParamStore};
@@ -39,7 +39,7 @@ pub struct Vehicle {
     /// Held for the duration of a protocol exchange (mission/params) so the UI
     /// poll thread does not steal those replies.
     protocol: Mutex<()>,
-    log: Mutex<Option<Arc<SessionLog>>>,
+    loggers: Mutex<Vec<Arc<dyn MavLogger>>>,
 }
 
 impl Vehicle {
@@ -82,13 +82,18 @@ impl Vehicle {
             streams_requested: AtomicBool::new(false),
             connection: connection.to_string(),
             protocol: Mutex::new(()),
-            log: Mutex::new(None),
+            loggers: Mutex::new(Vec::new()),
         })
     }
 
-    /// Attach a JSONL session log (RX/TX summaries). Replaces any previous log.
-    pub fn attach_log(&self, log: Arc<SessionLog>) {
-        *self.log.lock().expect("log lock") = Some(log);
+    /// Attach a session logger (JSONL and/or `.tlog`). Multiple loggers are allowed.
+    pub fn attach_logger(&self, log: Arc<dyn MavLogger>) {
+        self.loggers.lock().expect("loggers lock").push(log);
+    }
+
+    /// Back-compat alias for [`Self::attach_logger`].
+    pub fn attach_log(&self, log: Arc<dyn MavLogger>) {
+        self.attach_logger(log);
     }
 
     pub(crate) fn lock_protocol(&self) -> std::sync::MutexGuard<'_, ()> {
@@ -278,8 +283,8 @@ impl Vehicle {
     }
 
     fn log_msg(&self, dir: LogDir, header: &MavHeader, msg: &MavMessage) {
-        if let Ok(guard) = self.log.lock() {
-            if let Some(log) = guard.as_ref() {
+        if let Ok(guard) = self.loggers.lock() {
+            for log in guard.iter() {
                 log.log(dir, header, msg);
             }
         }

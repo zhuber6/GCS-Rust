@@ -15,4 +15,5 @@ gcs_app/src-tauri/target/
 *.pem
 credentials.json
 *.jsonl
+*.tlog
 logs/

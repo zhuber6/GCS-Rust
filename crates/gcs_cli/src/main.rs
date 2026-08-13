@@ -5,8 +5,7 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
-use gcs_core::{CopterMode, Mission, SessionLog, Vehicle, DEFAULT_SITL_CONNECTION};
-use std::sync::Arc;
+use gcs_core::{open_log, CopterMode, Mission, Vehicle, DEFAULT_SITL_CONNECTION};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -22,9 +21,9 @@ struct Args {
     #[arg(long, global = true, default_value_t = 1)]
     state_hz: u64,
 
-    /// Append structured JSONL MAVLink log (RX/TX summaries) to this path
+    /// Append MAVLink session log(s): `.tlog` = Mission Planner binary, otherwise JSONL
     #[arg(long, global = true, value_name = "PATH")]
-    log: Option<PathBuf>,
+    log: Vec<PathBuf>,
 
     #[command(subcommand)]
     command: Option<Command>,
@@ -127,7 +126,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    if let Err(e) = run(&args.connection, args.state_hz, args.log.as_ref(), cmd) {
+    if let Err(e) = run(&args.connection, args.state_hz, &args.log, cmd) {
         eprintln!("error: {e}");
         return ExitCode::FAILURE;
     }
@@ -137,15 +136,24 @@ fn main() -> ExitCode {
 fn run(
     connection: &str,
     state_hz: u64,
-    log_path: Option<&PathBuf>,
+    log_paths: &[PathBuf],
     cmd: Command,
 ) -> Result<(), gcs_core::GcsError> {
     println!("gcs_cli — connection={connection}");
     let vehicle = Vehicle::connect(connection)?;
-    if let Some(path) = log_path {
-        let log = SessionLog::create(path)?;
-        println!("logging JSONL to {}", log.path().display());
-        vehicle.attach_log(Arc::new(log));
+    for path in log_paths {
+        let log = open_log(path)?;
+        let kind = if path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("tlog"))
+        {
+            "tlog"
+        } else {
+            "jsonl"
+        };
+        println!("logging {kind} to {}", log.path().display());
+        vehicle.attach_logger(log);
     }
     vehicle.wait_for_heartbeat(Duration::from_secs(30))?;
     let snap = vehicle.snapshot();

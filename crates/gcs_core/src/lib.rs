@@ -25,7 +25,7 @@ pub mod vehicle;
 
 pub use commands::{arm_disarm, land, request_all_data_streams, rtl, set_mode, takeoff};
 pub use error::GcsError;
-pub use mavlog::{LogDir, SessionLog};
+pub use mavlog::{open_log, LogDir, MavLogger, SessionLog, TlogWriter};
 pub use messages::{
     connect, gcs_header, gcs_heartbeat, is_vehicle_heartbeat, summarize_message,
     DEFAULT_CONNECTION, DEFAULT_SITL_CONNECTION, GCS_COMPONENT_ID, GCS_SYSTEM_ID,
