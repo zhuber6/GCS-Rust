@@ -5,7 +5,8 @@ use std::process::ExitCode;
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
-use gcs_core::{CopterMode, Mission, Vehicle, DEFAULT_SITL_CONNECTION};
+use gcs_core::{CopterMode, Mission, SessionLog, Vehicle, DEFAULT_SITL_CONNECTION};
+use std::sync::Arc;
 
 #[derive(Debug, Parser)]
 #[command(
@@ -20,6 +21,10 @@ struct Args {
     /// How often to print aggregated vehicle state while monitoring
     #[arg(long, global = true, default_value_t = 1)]
     state_hz: u64,
+
+    /// Append structured JSONL MAVLink log (RX/TX summaries) to this path
+    #[arg(long, global = true, value_name = "PATH")]
+    log: Option<PathBuf>,
 
     #[command(subcommand)]
     command: Option<Command>,
@@ -122,16 +127,26 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
 
-    if let Err(e) = run(&args.connection, args.state_hz, cmd) {
+    if let Err(e) = run(&args.connection, args.state_hz, args.log.as_ref(), cmd) {
         eprintln!("error: {e}");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
 }
 
-fn run(connection: &str, state_hz: u64, cmd: Command) -> Result<(), gcs_core::GcsError> {
+fn run(
+    connection: &str,
+    state_hz: u64,
+    log_path: Option<&PathBuf>,
+    cmd: Command,
+) -> Result<(), gcs_core::GcsError> {
     println!("gcs_cli — connection={connection}");
     let vehicle = Vehicle::connect(connection)?;
+    if let Some(path) = log_path {
+        let log = SessionLog::create(path)?;
+        println!("logging JSONL to {}", log.path().display());
+        vehicle.attach_log(Arc::new(log));
+    }
     vehicle.wait_for_heartbeat(Duration::from_secs(30))?;
     let snap = vehicle.snapshot();
     println!(
@@ -151,18 +166,18 @@ fn run(connection: &str, state_hz: u64, cmd: Command) -> Result<(), gcs_core::Gc
         }
         Command::Arm => {
             vehicle.arm()?;
-            println!("sent ARM");
+            println!("ARM accepted (COMMAND_ACK)");
             vehicle.spin_for(
-                Duration::from_secs(3),
+                Duration::from_secs(2),
                 |l| println!("{l}"),
                 Some(state_every),
             )?;
         }
         Command::Disarm => {
             vehicle.disarm()?;
-            println!("sent DISARM");
+            println!("DISARM accepted (COMMAND_ACK)");
             vehicle.spin_for(
-                Duration::from_secs(3),
+                Duration::from_secs(2),
                 |l| println!("{l}"),
                 Some(state_every),
             )?;
@@ -170,42 +185,40 @@ fn run(connection: &str, state_hz: u64, cmd: Command) -> Result<(), gcs_core::Gc
         Command::Mode { mode } => {
             let mode: CopterMode = mode.parse()?;
             vehicle.set_mode(mode)?;
-            println!("sent SET_MODE {mode}");
+            println!("SET_MODE {mode} accepted (COMMAND_ACK)");
             vehicle.spin_for(
-                Duration::from_secs(3),
+                Duration::from_secs(2),
                 |l| println!("{l}"),
                 Some(state_every),
             )?;
         }
         Command::Takeoff { altitude_m } => {
             vehicle.set_mode(CopterMode::Guided)?;
-            println!("sent SET_MODE GUIDED");
-            thread_sleep(500);
+            println!("SET_MODE GUIDED accepted (COMMAND_ACK)");
             vehicle.arm()?;
-            println!("sent ARM");
-            thread_sleep(500);
+            println!("ARM accepted (COMMAND_ACK)");
             vehicle.takeoff(altitude_m)?;
-            println!("sent TAKEOFF alt={altitude_m}m");
+            println!("TAKEOFF alt={altitude_m}m accepted (COMMAND_ACK)");
             vehicle.spin_for(
-                Duration::from_secs(8),
+                Duration::from_secs(5),
                 |l| println!("{l}"),
                 Some(state_every),
             )?;
         }
         Command::Rtl => {
             vehicle.rtl()?;
-            println!("sent RTL");
+            println!("RTL accepted (COMMAND_ACK)");
             vehicle.spin_for(
-                Duration::from_secs(5),
+                Duration::from_secs(3),
                 |l| println!("{l}"),
                 Some(state_every),
             )?;
         }
         Command::Land => {
             vehicle.land()?;
-            println!("sent LAND");
+            println!("LAND accepted (COMMAND_ACK)");
             vehicle.spin_for(
-                Duration::from_secs(5),
+                Duration::from_secs(3),
                 |l| println!("{l}"),
                 Some(state_every),
             )?;
@@ -337,8 +350,4 @@ fn run_mission(vehicle: &Vehicle, cmd: MissionCmd) -> Result<(), gcs_core::GcsEr
         }
     }
     Ok(())
-}
-
-fn thread_sleep(ms: u64) {
-    std::thread::sleep(Duration::from_millis(ms));
 }

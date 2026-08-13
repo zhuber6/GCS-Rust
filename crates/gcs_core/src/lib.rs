@@ -4,7 +4,7 @@
 //!
 //! - **Domain / pure logic:** [`state`], [`mode`], [`params`], [`mission`], [`commands`]
 //! - **UI DTOs:** [`telemetry_snapshot`], [`mission_snapshot`]
-//! - **Transport helpers:** [`messages`]
+//! - **Transport helpers:** [`messages`], [`mavlog`]
 //! - **Session facade:** [`vehicle`] (owns the link; orchestrates protocol exchanges)
 //! - **Errors:** [`error`]
 //!
@@ -13,6 +13,7 @@
 
 pub mod commands;
 pub mod error;
+pub mod mavlog;
 pub mod messages;
 pub mod mission;
 pub mod mission_snapshot;
@@ -24,6 +25,7 @@ pub mod vehicle;
 
 pub use commands::{arm_disarm, land, request_all_data_streams, rtl, set_mode, takeoff};
 pub use error::GcsError;
+pub use mavlog::{LogDir, SessionLog};
 pub use messages::{
     connect, gcs_header, gcs_heartbeat, is_vehicle_heartbeat, summarize_message,
     DEFAULT_CONNECTION, DEFAULT_SITL_CONNECTION, GCS_COMPONENT_ID, GCS_SYSTEM_ID,

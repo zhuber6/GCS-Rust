@@ -14,3 +14,5 @@ gcs_app/src-tauri/target/
 !.env.example
 *.pem
 credentials.json
+*.jsonl
+logs/

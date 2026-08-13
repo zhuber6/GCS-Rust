@@ -36,4 +36,8 @@ pub enum GcsError {
         have: usize,
         expected: Option<u16>,
     },
+    #[error("timed out waiting for COMMAND_ACK for {0:?}")]
+    CommandTimeout(String),
+    #[error("command {command} rejected: {result}")]
+    CommandRejected { command: String, result: String },
 }

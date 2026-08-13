@@ -175,6 +175,8 @@ ArduPilot can run Lua scripts from `APM/scripts/` (enable with `SCR_ENABLE=1`). 
 | 2026-08-13 | UI adapters clone `Arc<Vehicle>` then drop session mutex before long ops            | Lets the poller call `poll()` during mission/param exchanges; protocol lock still prevents stealing replies.                                                                |
 | 2026-08-13 | Enable mavlink `transport-direct-serial`                                            | Same connection-string path as UDP/TCP for USB radios (`serial:port:baud`).                                                                                               |
 | 2026-08-13 | Link stale after 3s without HEARTBEAT                                               | Matches typical GCS “lost link” feel; exposed as `linkOk` / `heartbeatAgeMs`.                                                                                             |
+| 2026-08-13 | Flight cmds wait for COMMAND_ACK (IN_PROGRESS keeps waiting)                        | Clearer failures than fire-and-forget; protocol lock avoids poller stealing ACKs.                                                                                         |
+| 2026-08-13 | Session log is JSONL summaries first (not binary `.tlog`)                           | Easy to grep/diff; `.tlog` can be added later if Mission Planner replay is needed.                                                                                        |
 | 2026-08-12 | Mission editor uploads `NAV_WAYPOINT` items only                                    | Matches single-drone WP missions; downloaded non-WP commands are shown but rewritten on upload.                                                                            |
 | 2026-08-12 | Leaflet OSM + SVG HUD; speeds from `VFR_HUD` with `GLOBAL_POSITION_INT` fallback    | Copters often have no airspeed; still show GS/climb. Home marker from `HOME_POSITION` (else mission seq0).                                                                 |
 
@@ -240,7 +242,7 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] Unit test harness (`scripts/test.sh`: fmt, clippy `-D warnings`, `cargo test`)
 - [x] Optional SITL integration (`GCS_SITL_TEST=1`, including set GUIDED)
 - [ ] Explicit reconnect / clean disconnect API polish (Drop stops HB thread today)
-- [ ] Wait-for-COMMAND_ACK helpers (currently fire-and-observe)
+- [x] Wait-for-COMMAND_ACK helpers (flight commands; 5s timeout)
 
 ### Section 2
 
@@ -293,8 +295,9 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 
 - [x] Serial transport enabled (`serial:/dev/ttyUSB0:57600` / `serial:COM3:57600`)
 - [x] Link quality in telemetry (`linkOk`, heartbeat age, `rxCount`) + HUD/preflight
-- [ ] Structured / tlog-style logging
-- [ ] COMMAND_ACK wait helpers / clearer timeouts
+- [x] Structured JSONL session log (`SessionLog` + CLI `--log path.jsonl`)
+- [x] Flight commands wait for `COMMAND_ACK` (5s, protocol-locked)
+- [ ] Binary Mission Planner `.tlog` writer (optional; JSONL covers day-to-day)
 - [ ] Packaging / Windows release binary
 
 ### Notes (2026-08-12)

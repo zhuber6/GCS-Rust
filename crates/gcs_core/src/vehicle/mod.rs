@@ -8,18 +8,22 @@ mod mission_ops;
 mod params_ops;
 
 use crate::commands;
+use crate::mavlog::{LogDir, SessionLog};
 use crate::messages::{connect, gcs_header, gcs_heartbeat, summarize_message};
 use crate::mission::Mission;
 use crate::params::{self, ParamStore};
 use crate::state::VehicleState;
 use crate::GcsError;
-use mavlink::dialects::ardupilotmega::MavMessage;
+use mavlink::dialects::ardupilotmega::{MavCmd, MavMessage, MavResult};
 use mavlink::error::MessageReadError;
 use mavlink::{Connection, MavConnection, MavHeader};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
+
+/// Default wait for COMMAND_ACK after flight commands.
+pub const COMMAND_ACK_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Live MAVLink session with one ArduPilot vehicle.
 pub struct Vehicle {
@@ -35,6 +39,7 @@ pub struct Vehicle {
     /// Held for the duration of a protocol exchange (mission/params) so the UI
     /// poll thread does not steal those replies.
     protocol: Mutex<()>,
+    log: Mutex<Option<Arc<SessionLog>>>,
 }
 
 impl Vehicle {
@@ -77,7 +82,13 @@ impl Vehicle {
             streams_requested: AtomicBool::new(false),
             connection: connection.to_string(),
             protocol: Mutex::new(()),
+            log: Mutex::new(None),
         })
+    }
+
+    /// Attach a JSONL session log (RX/TX summaries). Replaces any previous log.
+    pub fn attach_log(&self, log: Arc<SessionLog>) {
+        *self.log.lock().expect("log lock") = Some(log);
     }
 
     pub(crate) fn lock_protocol(&self) -> std::sync::MutexGuard<'_, ()> {
@@ -142,6 +153,7 @@ impl Vehicle {
         };
         match result {
             Ok((header, msg)) => {
+                self.log_msg(LogDir::Rx, &header, &msg);
                 self.ingest(&header, &msg);
                 self.maybe_request_streams()?;
                 Ok(Some((header, msg)))
@@ -265,9 +277,64 @@ impl Vehicle {
         gcs_header(self.seq.fetch_add(1, Ordering::Relaxed))
     }
 
+    fn log_msg(&self, dir: LogDir, header: &MavHeader, msg: &MavMessage) {
+        if let Ok(guard) = self.log.lock() {
+            if let Some(log) = guard.as_ref() {
+                log.log(dir, header, msg);
+            }
+        }
+    }
+
     pub(crate) fn send_raw(&self, msg: &MavMessage) -> Result<(), GcsError> {
-        self.conn.send(&self.next_header(), msg)?;
+        let header = self.next_header();
+        self.conn.send(&header, msg)?;
+        self.log_msg(LogDir::Tx, &header, msg);
         Ok(())
+    }
+
+    /// Send a COMMAND_LONG and wait for a matching COMMAND_ACK.
+    ///
+    /// Holds the protocol lock so the UI poller does not steal the ACK.
+    pub fn send_command_expect_ack(
+        &self,
+        msg: &MavMessage,
+        timeout: Duration,
+    ) -> Result<(), GcsError> {
+        let command = commands::command_of(msg).ok_or_else(|| {
+            GcsError::CommandTimeout("expected COMMAND_LONG or COMMAND_INT".into())
+        })?;
+        let _protocol = self.lock_protocol();
+        self.send_raw(msg)?;
+        self.wait_for_command_ack_locked(command, timeout)
+    }
+
+    fn wait_for_command_ack_locked(
+        &self,
+        command: MavCmd,
+        timeout: Duration,
+    ) -> Result<(), GcsError> {
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            match self.recv_next()? {
+                Some((_, MavMessage::COMMAND_ACK(ack))) if ack.command == command => {
+                    match ack.result {
+                        MavResult::MAV_RESULT_ACCEPTED => return Ok(()),
+                        MavResult::MAV_RESULT_IN_PROGRESS => {
+                            // Keep waiting for a terminal result.
+                        }
+                        other => {
+                            return Err(GcsError::CommandRejected {
+                                command: format!("{command:?}"),
+                                result: format!("{other:?}"),
+                            });
+                        }
+                    }
+                }
+                Some(_) => {}
+                None => thread::sleep(Duration::from_millis(20)),
+            }
+        }
+        Err(GcsError::CommandTimeout(format!("{command:?}")))
     }
 
     pub(crate) fn target(&self) -> Result<(u8, u8), GcsError> {

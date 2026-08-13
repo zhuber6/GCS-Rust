@@ -43,7 +43,7 @@ Native Tauri (Linux desktop binary) also needs WebKit/GTK — see `gcs_app/READM
 - Section 4: Tauri app + browser HTTP bridge in `gcs_app/`
 - Section 5: OSM map (vehicle, trail, home) + attitude HUD (incl. speed/climb)
 - Section 6: waypoint list + map editing, upload/download, preflight checklist
-- Section 7 (in progress): serial links + link-quality telemetry
+- Section 7 (in progress): serial, link quality, COMMAND_ACK waits, JSONL `--log`
 
 ## Tests
 

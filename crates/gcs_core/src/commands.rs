@@ -104,6 +104,15 @@ pub fn land(target_system: u8, target_component: u8) -> MavMessage {
     )
 }
 
+/// Extract `MavCmd` from a `COMMAND_LONG` / `COMMAND_INT` message.
+pub fn command_of(msg: &MavMessage) -> Option<MavCmd> {
+    match msg {
+        MavMessage::COMMAND_LONG(d) => Some(d.command),
+        MavMessage::COMMAND_INT(d) => Some(d.command),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -111,6 +120,7 @@ mod tests {
     #[test]
     fn arm_message_params() {
         let msg = arm_disarm(1, 1, true);
+        assert_eq!(command_of(&msg), Some(MavCmd::MAV_CMD_COMPONENT_ARM_DISARM));
         match msg {
             MavMessage::COMMAND_LONG(d) => {
                 assert_eq!(d.command, MavCmd::MAV_CMD_COMPONENT_ARM_DISARM);
