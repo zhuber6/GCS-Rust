@@ -1,14 +1,48 @@
 # gcs_rust
 
-Minimal single-drone ground control system: **Rust MAVLink backend** + **Tauri/React UI** (minimal).
+Minimal single-drone ground control system: **Rust MAVLink backend** + **Tauri/React UI**.
 
 See [PLAN.md](PLAN.md) for the full roadmap (including deferred Lua/MAVFTP as Section 8).
+
+## Prerequisites (Ubuntu / WSL)
+
+Day-to-day loop is **Rust backend + browser UI + Docker SITL**. Native Tauri is optional.
+
+```bash
+# compilers + OpenSSL (needed to build gcs_cli)
+sudo apt update
+sudo apt install -y build-essential pkg-config libssl-dev curl
+
+# Rust (stable). Restart the shell or: source "$HOME/.cargo/env"
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+source "$HOME/.cargo/env"
+rustup component add rustfmt clippy
+
+# Node 20+ (nvm is fine). Then UI deps:
+cd gcs_app && npm install && cd ..
+
+# Docker (SITL). Add your user to the docker group, then log out/in (or newgrp docker).
+# See sitl/README.md
+```
+
+Confirm:
+
+```bash
+rustc --version    # 1.77+ is fine; 1.97 used in this repo
+cargo --version
+node --version     # 20+
+docker --version
+docker compose version
+```
+
+Native Tauri (Linux desktop binary) also needs WebKit/GTK — see `gcs_app/README.md`. Skip that for browser-mode development.
 
 ## Status
 
 - Backend Sections 0–3: connect, telemetry, commands, params, missions (CLI + SITL)
-- Section 4: minimal Tauri app + browser HTTP bridge in `gcs_app/`
-- Section 5: map (OSM) + attitude HUD
+- Section 4: Tauri app + browser HTTP bridge in `gcs_app/`
+- Section 5: OSM map (vehicle, trail, home) + attitude HUD (incl. speed/climb)
+- Section 6: waypoint list + map editing, upload/download, preflight checklist
 
 ## Tests
 
@@ -47,7 +81,7 @@ Native Tauri (Linux desktop today; Windows binary later):
 | Path | Role |
 |------|------|
 | `crates/gcs_core` | Domain + Vehicle session |
-| `crates/gcs_cli` | CLI |
+| `crates/gcs_cli` | CLI + HTTP bridge (`serve`) |
 | `gcs_app/` | Tauri 2 + React UI |
 | `sitl/` | Docker SITL |
 | `scripts/test.sh` | fmt / clippy / tests |

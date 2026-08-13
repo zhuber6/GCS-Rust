@@ -1,6 +1,6 @@
 # gcs_app (Tauri + React)
 
-Minimal desktop UI over `gcs_core`: connect, map + attitude HUD, telemetry, a few command buttons.
+Minimal desktop UI over `gcs_core`: connect, map + HUD, mission editor, telemetry, flight commands.
 
 ## Dev UI (browser + HTTP bridge)
 
@@ -38,4 +38,4 @@ A Windows installable / portable binary is planned later (build on Windows or cr
 
 ## Design note
 
-Blocking `Vehicle` stays in `gcs_core`. The Tauri process holds `Arc<Vehicle>` behind a mutex and a poll thread emits `telemetry` events (~4 Hz). Revisit async if that becomes a bottleneck. The same commands are exposed over HTTP by `gcs_cli serve` for browser mode.
+Blocking `Vehicle` stays in `gcs_core`. The Tauri process holds `Arc<Vehicle>` behind a mutex and a poll thread emits `telemetry` events (~4 Hz). Mission/param exchanges take a protocol lock so that poller does not steal replies. Revisit async if that becomes a bottleneck. The same commands are exposed over HTTP by `gcs_cli serve` for browser mode.

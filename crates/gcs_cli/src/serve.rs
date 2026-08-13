@@ -1,15 +1,18 @@
 //! Local HTTP bridge so the React UI can run in a normal browser during development.
 
-use gcs_core::{CopterMode, TelemetrySnapshot, Vehicle, DEFAULT_SITL_CONNECTION};
+use gcs_core::{CopterMode, MissionDto, TelemetrySnapshot, Vehicle, DEFAULT_SITL_CONNECTION};
 use serde::Deserialize;
 use std::io::{self, Cursor};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::thread;
 use std::time::Duration;
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
 
 struct BridgeState {
     vehicle: Mutex<Option<Arc<Vehicle>>>,
     connection: Mutex<String>,
+    poll_started: AtomicBool,
 }
 
 impl Default for BridgeState {
@@ -17,8 +20,26 @@ impl Default for BridgeState {
         Self {
             vehicle: Mutex::new(None),
             connection: Mutex::new(DEFAULT_SITL_CONNECTION.to_string()),
+            poll_started: AtomicBool::new(false),
         }
     }
+}
+
+fn ensure_poller(state: Arc<BridgeState>) {
+    if state
+        .poll_started
+        .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return;
+    }
+    thread::spawn(move || loop {
+        let vehicle = state.vehicle.lock().unwrap().clone();
+        if let Some(v) = vehicle {
+            let _ = v.poll();
+        }
+        thread::sleep(Duration::from_millis(50));
+    });
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -29,6 +50,12 @@ struct ConnectArgs {
 #[derive(Debug, Deserialize, Default)]
 struct ModeArgs {
     mode: Option<String>,
+}
+
+#[derive(Debug, Deserialize, Default)]
+struct TakeoffArgs {
+    #[serde(alias = "altitudeM")]
+    altitude_m: Option<f32>,
 }
 
 fn cors_headers() -> Vec<Header> {
@@ -103,7 +130,6 @@ fn handle(state: &BridgeState, request: &mut Request) -> Response<Cursor<Vec<u8>
             let vehicle = state.vehicle.lock().unwrap().clone();
             match vehicle {
                 Some(v) => {
-                    let _ = v.poll();
                     json_response(&TelemetrySnapshot::from_state(&connection, &v.snapshot()))
                 }
                 None => json_response(&TelemetrySnapshot::disconnected(&connection)),
@@ -153,6 +179,15 @@ fn handle(state: &BridgeState, request: &mut Request) -> Response<Cursor<Vec<u8>
         (Method::Post, "/disarm") => with_vehicle(state, |v| v.disarm()),
         (Method::Post, "/rtl") => with_vehicle(state, |v| v.rtl()),
         (Method::Post, "/land") => with_vehicle(state, |v| v.land()),
+        (Method::Post, "/takeoff") => {
+            let body = match read_body(request) {
+                Ok(b) => b,
+                Err(e) => return text_error(400, e),
+            };
+            let args: TakeoffArgs = serde_json::from_slice(&body).unwrap_or_default();
+            let alt = args.altitude_m.unwrap_or(10.0);
+            with_vehicle(state, |v| v.takeoff(alt))
+        }
         (Method::Post, "/set_mode") => {
             let body = match read_body(request) {
                 Ok(b) => b,
@@ -171,6 +206,35 @@ fn handle(state: &BridgeState, request: &mut Request) -> Response<Cursor<Vec<u8>
             };
             with_vehicle(state, |v| v.set_mode(mode))
         }
+        (Method::Post, "/mission") | (Method::Get, "/mission") => with_vehicle_json(state, |v| {
+            Ok(MissionDto::from_mission(&v.mission_snapshot()))
+        }),
+        (Method::Post, "/mission_download") => with_vehicle_json(state, |v| {
+            let mission = v.download_mission(Duration::from_secs(30), |_, _| {})?;
+            Ok(MissionDto::from_mission(&mission))
+        }),
+        (Method::Post, "/mission_upload") => {
+            let body = match read_body(request) {
+                Ok(b) => b,
+                Err(e) => return text_error(400, e),
+            };
+            let dto: MissionDto = match serde_json::from_slice(&body) {
+                Ok(d) => d,
+                Err(e) => return text_error(400, e.to_string()),
+            };
+            let mission = match dto.to_mission() {
+                Ok(m) => m,
+                Err(e) => return text_error(400, e.to_string()),
+            };
+            with_vehicle_json(state, |v| {
+                v.upload_mission(&mission, Duration::from_secs(30), |_, _| {})?;
+                Ok(MissionDto::from_mission(&v.mission_snapshot()))
+            })
+        }
+        (Method::Post, "/mission_clear") => with_vehicle_json(state, |v| {
+            v.clear_mission(Duration::from_secs(10))?;
+            Ok(MissionDto::default())
+        }),
         _ => text_error(404, format!("unknown route {path}")),
     }
 }
@@ -195,10 +259,25 @@ fn with_vehicle(
     }
 }
 
+fn with_vehicle_json<T: serde::Serialize>(
+    state: &BridgeState,
+    f: impl FnOnce(&Vehicle) -> Result<T, gcs_core::GcsError>,
+) -> Response<Cursor<Vec<u8>>> {
+    let guard = state.vehicle.lock().unwrap();
+    let Some(v) = guard.as_ref() else {
+        return text_error(400, "not connected");
+    };
+    match f(v) {
+        Ok(value) => json_response(&value),
+        Err(e) => text_error(500, e.to_string()),
+    }
+}
+
 /// Blocking HTTP server for browser UI development.
 pub fn run_bridge(bind: &str) -> Result<(), String> {
     let server = Server::http(bind).map_err(|e| e.to_string())?;
     let state = Arc::new(BridgeState::default());
+    ensure_poller(Arc::clone(&state));
     println!("gcs HTTP bridge listening on http://{bind}");
     println!("Open the Vite UI (http://localhost:1420) in a browser.");
 

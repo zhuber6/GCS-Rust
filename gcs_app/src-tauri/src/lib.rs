@@ -2,8 +2,9 @@
 //!
 //! Assumption (PLAN open decision #1): keep blocking `Vehicle` behind a mutex and a
 //! background poll thread that emits `telemetry` events. Revisit async if this starves UI.
+//! Mission/param exchanges take `Vehicle`'s protocol lock so this poller skips recv.
 
-use gcs_core::{CopterMode, TelemetrySnapshot, Vehicle, DEFAULT_SITL_CONNECTION};
+use gcs_core::{CopterMode, MissionDto, TelemetrySnapshot, Vehicle, DEFAULT_SITL_CONNECTION};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
@@ -35,11 +36,7 @@ fn ensure_poller(app: AppHandle, state: Arc<GcsState>) {
         return;
     }
     thread::spawn(move || loop {
-        let connection = state
-            .connection
-            .lock()
-            .expect("connection lock")
-            .clone();
+        let connection = state.connection.lock().expect("connection lock").clone();
         let vehicle = state.vehicle.lock().expect("vehicle lock").clone();
         if let Some(v) = vehicle {
             let _ = v.poll();
@@ -93,11 +90,7 @@ fn disconnect(state: State<Arc<GcsState>>) -> Result<(), String> {
 
 #[tauri::command]
 fn telemetry(state: State<Arc<GcsState>>) -> Result<TelemetrySnapshot, String> {
-    let connection = state
-        .connection
-        .lock()
-        .map_err(|e| e.to_string())?
-        .clone();
+    let connection = state.connection.lock().map_err(|e| e.to_string())?.clone();
     let vehicle = state.vehicle.lock().map_err(|e| e.to_string())?.clone();
     match vehicle {
         Some(v) => {
@@ -129,7 +122,9 @@ fn disarm(state: State<Arc<GcsState>>) -> Result<(), String> {
 
 #[tauri::command]
 fn set_mode(state: State<Arc<GcsState>>, mode: String) -> Result<(), String> {
-    let mode: CopterMode = mode.parse().map_err(|e: gcs_core::GcsError| e.to_string())?;
+    let mode: CopterMode = mode
+        .parse()
+        .map_err(|e: gcs_core::GcsError| e.to_string())?;
     with_vehicle(&state, |v| v.set_mode(mode))
 }
 
@@ -143,11 +138,52 @@ fn land(state: State<Arc<GcsState>>) -> Result<(), String> {
     with_vehicle(&state, |v| v.land())
 }
 
+#[tauri::command]
+fn takeoff(state: State<Arc<GcsState>>, altitude_m: Option<f32>) -> Result<(), String> {
+    let alt = altitude_m.unwrap_or(10.0);
+    with_vehicle(&state, |v| v.takeoff(alt))
+}
+
+#[tauri::command]
+fn mission(state: State<Arc<GcsState>>) -> Result<MissionDto, String> {
+    with_vehicle(&state, |v| {
+        Ok(MissionDto::from_mission(&v.mission_snapshot()))
+    })
+}
+
+#[tauri::command]
+fn mission_download(state: State<Arc<GcsState>>) -> Result<MissionDto, String> {
+    with_vehicle(&state, |v| {
+        let m = v.download_mission(Duration::from_secs(30), |_, _| {})?;
+        Ok(MissionDto::from_mission(&m))
+    })
+}
+
+#[tauri::command]
+fn mission_upload(
+    state: State<Arc<GcsState>>,
+    items: Vec<gcs_core::MissionItemDto>,
+) -> Result<MissionDto, String> {
+    let dto = MissionDto { items };
+    let mission = dto.to_mission().map_err(|e| e.to_string())?;
+    with_vehicle(&state, |v| {
+        v.upload_mission(&mission, Duration::from_secs(30), |_, _| {})?;
+        Ok(MissionDto::from_mission(&v.mission_snapshot()))
+    })
+}
+
+#[tauri::command]
+fn mission_clear(state: State<Arc<GcsState>>) -> Result<MissionDto, String> {
+    with_vehicle(&state, |v| {
+        v.clear_mission(Duration::from_secs(10))?;
+        Ok(MissionDto::default())
+    })
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let state = Arc::new(GcsState::default());
     tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
         .manage(state)
         .invoke_handler(tauri::generate_handler![
             default_connection,
@@ -159,6 +195,11 @@ pub fn run() {
             set_mode,
             rtl,
             land,
+            takeoff,
+            mission,
+            mission_download,
+            mission_upload,
+            mission_clear,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

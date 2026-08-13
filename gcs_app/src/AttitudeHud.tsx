@@ -7,6 +7,9 @@ type Props = {
   altRelM: number | null;
   altMslM: number | null;
   voltageV: number | null;
+  airspeedMS: number | null;
+  groundspeedMS: number | null;
+  climbMS: number | null;
 };
 
 function fmt(n: number | null, digits = 1): string {
@@ -28,6 +31,9 @@ export function AttitudeHud({
   altRelM,
   altMslM,
   voltageV,
+  airspeedMS,
+  groundspeedMS,
+  climbMS,
 }: Props) {
   const roll = rollDeg ?? 0;
   const pitch = pitchDeg ?? 0;
@@ -105,6 +111,18 @@ export function AttitudeHud({
         <div>
           <dt>Battery</dt>
           <dd>{fmt(voltageV, 2)} V</dd>
+        </div>
+        <div>
+          <dt>AS</dt>
+          <dd>{fmt(airspeedMS, 1)} m/s</dd>
+        </div>
+        <div>
+          <dt>GS</dt>
+          <dd>{fmt(groundspeedMS, 1)} m/s</dd>
+        </div>
+        <div>
+          <dt>Climb</dt>
+          <dd>{fmt(climbMS, 1)} m/s</dd>
         </div>
       </dl>
     </div>

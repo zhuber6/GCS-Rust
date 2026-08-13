@@ -21,7 +21,7 @@ body {
 }
 
 .app {
-  max-width: 1100px;
+  max-width: 1280px;
   margin: 0 auto;
   padding: 1.25rem 1.5rem 2rem;
   display: grid;
@@ -284,6 +284,12 @@ dd {
   display: block;
 }
 
+.hud-chip.ready {
+  background: #14532d;
+  border-color: #14532d;
+  color: #f0fdf4;
+}
+
 .hud-readouts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -296,6 +302,156 @@ dd {
   padding-top: 0.35rem;
 }
 
+.home-marker,
+.wp-marker {
+  background: transparent;
+  border: none;
+}
+
+.home-marker-inner,
+.wp-marker-inner {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  color: #fafaf9;
+  border: 1.5px solid #fafaf9;
+}
+
+.home-marker-inner {
+  background: #1d4ed8;
+  border-radius: 4px;
+}
+
+.wp-marker-inner {
+  background: #b45309;
+}
+
+.map-overlay.add-mode {
+  left: auto;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  background: rgba(180, 83, 9, 0.9);
+}
+
+.mission-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(240px, 0.8fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.hint.tight {
+  margin: 0;
+}
+
+.mission-tools {
+  margin-top: 0.65rem;
+}
+
+.mission-list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+  max-height: 240px;
+  overflow: auto;
+}
+
+.mission-list li {
+  display: grid;
+  grid-template-columns: 1.6rem minmax(0, 1fr) minmax(0, 1.4fr) auto auto;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.82rem;
+  padding: 0.3rem 0.2rem;
+  border-top: 1px solid #e7e5e4;
+}
+
+.mission-list li.home {
+  color: #1d4ed8;
+}
+
+.wp-seq {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-weight: 650;
+}
+
+.wp-cmd {
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: #57534e;
+  font-size: 0.72rem;
+}
+
+.wp-ll {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: #44403c;
+}
+
+.alt-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.8rem;
+  color: #57534e;
+}
+
+.alt-input {
+  width: 4.5rem;
+  flex: none;
+  padding: 0.3rem 0.4rem;
+}
+
+button.ghost {
+  background: transparent;
+  color: #44403c;
+  border-color: #d6d3d1;
+  padding: 0.2rem 0.5rem;
+}
+
+button.ghost:hover:not(:disabled) {
+  background: #f5f5f4;
+}
+
+.preflight {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.preflight li {
+  display: grid;
+  grid-template-columns: 1.2rem 5.5rem minmax(0, 1fr);
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.85rem;
+}
+
+.preflight li.ok .pf-mark {
+  color: #166534;
+}
+
+.preflight li.fail .pf-mark,
+.preflight li.fail .pf-name {
+  color: #9a3412;
+}
+
+.pf-detail {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.78rem;
+  color: #57534e;
+}
+
 @media (max-width: 720px) {
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -306,11 +462,20 @@ dd {
     align-items: start;
   }
 
-  .flight {
+  .flight,
+  .mission-grid {
     grid-template-columns: 1fr;
   }
 
   .map-shell {
     height: 280px;
+  }
+
+  .mission-list li {
+    grid-template-columns: 1.4rem minmax(0, 1fr) auto;
+  }
+
+  .wp-ll {
+    display: none;
   }
 }

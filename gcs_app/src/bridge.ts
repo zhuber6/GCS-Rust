@@ -15,7 +15,27 @@ export type Telemetry = {
   pitchDeg: number | null;
   yawDeg: number | null;
   voltageV: number | null;
+  gpsSats: number | null;
+  gpsFix: string | null;
+  homeLatDeg: number | null;
+  homeLonDeg: number | null;
+  airspeedMS: number | null;
+  groundspeedMS: number | null;
+  climbMS: number | null;
   summary: string;
+};
+
+export type MissionItem = {
+  seq: number;
+  command: string;
+  latDeg: number;
+  lonDeg: number;
+  altM: number;
+  isHome: boolean;
+};
+
+export type Mission = {
+  items: MissionItem[];
 };
 
 const API_BASE = import.meta.env.VITE_GCS_API ?? "http://127.0.0.1:8787";
@@ -44,8 +64,19 @@ export function emptyTelemetry(connection: string): Telemetry {
     pitchDeg: null,
     yawDeg: null,
     voltageV: null,
+    gpsSats: null,
+    gpsFix: null,
+    homeLatDeg: null,
+    homeLonDeg: null,
+    airspeedMS: null,
+    groundspeedMS: null,
+    climbMS: null,
     summary: "disconnected",
   };
+}
+
+export function emptyMission(): Mission {
+  return { items: [] };
 }
 
 async function httpCall<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
@@ -90,11 +121,17 @@ export async function subscribeTelemetry(onData: (t: Telemetry) => void): Promis
     };
   }
 
+  let inFlight = false;
   const id = window.setInterval(() => {
+    if (inFlight) return;
+    inFlight = true;
     httpCall<Telemetry>("telemetry")
       .then(onData)
       .catch(() => {
         /* bridge may be starting */
+      })
+      .finally(() => {
+        inFlight = false;
       });
   }, 250);
   return () => window.clearInterval(id);

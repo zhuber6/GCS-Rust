@@ -3,16 +3,29 @@ import { AttitudeHud } from "./AttitudeHud";
 import {
   apiModeLabel,
   call,
+  emptyMission,
   emptyTelemetry,
   isTauri,
   subscribeTelemetry,
+  type Mission,
+  type MissionItem,
   type Telemetry,
 } from "./bridge";
+import { MissionPanel } from "./MissionPanel";
+import { Preflight } from "./Preflight";
 import { VehicleMap } from "./VehicleMap";
 import "./App.css";
 
 function fmt(n: number | null, digits = 6): string {
   return n == null ? "—" : n.toFixed(digits);
+}
+
+function reseq(items: MissionItem[]): MissionItem[] {
+  return items.map((item, i) => ({
+    ...item,
+    seq: i,
+    isHome: i === 0,
+  }));
 }
 
 function App() {
@@ -25,6 +38,10 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("Ready");
   const [follow, setFollow] = useState(true);
+  const [trail, setTrail] = useState<[number, number][]>([]);
+  const [mission, setMission] = useState<Mission>(emptyMission);
+  const [clickToAdd, setClickToAdd] = useState(false);
+  const [defaultAlt, setDefaultAlt] = useState(20);
 
   useEffect(() => {
     call<string>("default_connection")
@@ -47,6 +64,24 @@ function App() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!telemetry.connected) {
+      setTrail([]);
+      return;
+    }
+    if (telemetry.latDeg == null || telemetry.lonDeg == null) return;
+    const lat = telemetry.latDeg;
+    const lon = telemetry.lonDeg;
+    setTrail((prev) => {
+      const last = prev[prev.length - 1];
+      if (last && Math.abs(last[0] - lat) < 1e-7 && Math.abs(last[1] - lon) < 1e-7) {
+        return prev;
+      }
+      const next: [number, number][] = [...prev, [lat, lon]];
+      return next.length > 250 ? next.slice(next.length - 250) : next;
+    });
+  }, [telemetry.connected, telemetry.latDeg, telemetry.lonDeg]);
+
   const run = useCallback(async (label: string, action: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
@@ -61,6 +96,66 @@ function App() {
       setBusy(false);
     }
   }, []);
+
+  const addWaypoint = useCallback(
+    (lat: number, lon: number) => {
+      setMission((prev) => {
+        const items = [...prev.items];
+        if (items.length === 0) {
+          const homeLat = telemetry.homeLatDeg ?? telemetry.latDeg ?? lat;
+          const homeLon = telemetry.homeLonDeg ?? telemetry.lonDeg ?? lon;
+          items.push({
+            seq: 0,
+            command: "NAV_WAYPOINT",
+            latDeg: homeLat,
+            lonDeg: homeLon,
+            altM: 0,
+            isHome: true,
+          });
+        }
+        const lastWp = [...items].reverse().find((i) => !i.isHome);
+        items.push({
+          seq: items.length,
+          command: "NAV_WAYPOINT",
+          latDeg: lat,
+          lonDeg: lon,
+          altM: lastWp?.altM ?? defaultAlt,
+          isHome: false,
+        });
+        return { items: reseq(items) };
+      });
+    },
+    [defaultAlt, telemetry.homeLatDeg, telemetry.homeLonDeg, telemetry.latDeg, telemetry.lonDeg],
+  );
+
+  const moveWaypoint = useCallback((seq: number, lat: number, lon: number) => {
+    setMission((prev) => ({
+      items: prev.items.map((item) =>
+        item.seq === seq ? { ...item, latDeg: lat, lonDeg: lon } : item,
+      ),
+    }));
+  }, []);
+
+  const changeAlt = useCallback((seq: number, alt: number) => {
+    setMission((prev) => ({
+      items: prev.items.map((item) => (item.seq === seq ? { ...item, altM: alt } : item)),
+    }));
+  }, []);
+
+  const deleteWaypoint = useCallback((seq: number) => {
+    setMission((prev) => {
+      const kept = prev.items.filter((item) => item.seq !== seq);
+      if (kept.length === 1 && kept[0].isHome) {
+        return { items: kept };
+      }
+      return { items: reseq(kept) };
+    });
+  }, []);
+
+  const homeLat =
+    telemetry.homeLatDeg ?? mission.items.find((i) => i.isHome)?.latDeg ?? null;
+  const homeLon =
+    telemetry.homeLonDeg ?? mission.items.find((i) => i.isHome)?.lonDeg ?? null;
 
   return (
     <main className="app">
@@ -95,6 +190,7 @@ function App() {
                 run("Connecting", async () => {
                   const t = await call<Telemetry>("connect", { connection });
                   setTelemetry(t);
+                  setMission(emptyMission());
                 })
               }
             >
@@ -107,6 +203,7 @@ function App() {
                 run("Disconnecting", async () => {
                   await call("disconnect");
                   setTelemetry(emptyTelemetry(connection));
+                  setMission(emptyMission());
                 })
               }
             >
@@ -135,6 +232,13 @@ function App() {
             lon={telemetry.lonDeg}
             yawDeg={telemetry.yawDeg}
             follow={follow}
+            trail={trail}
+            homeLat={homeLat}
+            homeLon={homeLon}
+            missionItems={mission.items}
+            clickToAdd={clickToAdd}
+            onMapClick={addWaypoint}
+            onWaypointMove={moveWaypoint}
           />
         </div>
         <div className="panel hud-panel">
@@ -148,8 +252,45 @@ function App() {
             altRelM={telemetry.altRelM}
             altMslM={telemetry.altMslM}
             voltageV={telemetry.voltageV}
+            airspeedMS={telemetry.airspeedMS}
+            groundspeedMS={telemetry.groundspeedMS}
+            climbMS={telemetry.climbMS}
           />
         </div>
+      </section>
+
+      <section className="mission-grid">
+        <MissionPanel
+          mission={mission}
+          connected={telemetry.connected}
+          busy={busy}
+          clickToAdd={clickToAdd}
+          defaultAlt={defaultAlt}
+          onClickToAdd={setClickToAdd}
+          onDefaultAlt={setDefaultAlt}
+          onChangeAlt={changeAlt}
+          onDelete={deleteWaypoint}
+          onDownload={() =>
+            run("Mission download", async () => {
+              const m = await call<Mission>("mission_download");
+              setMission(m);
+            })
+          }
+          onUpload={() =>
+            run("Mission upload", async () => {
+              const m = await call<Mission>("mission_upload", { items: mission.items });
+              setMission(m);
+            })
+          }
+          onClearVehicle={() =>
+            run("Mission clear", async () => {
+              const m = await call<Mission>("mission_clear");
+              setMission(m);
+            })
+          }
+          onClearLocal={() => setMission(emptyMission())}
+        />
+        <Preflight telemetry={telemetry} mission={mission} />
       </section>
 
       <section className="panel">
@@ -168,6 +309,12 @@ function App() {
             <dt>Yaw</dt>
             <dd>{fmt(telemetry.yawDeg, 1)}°</dd>
           </div>
+          <div>
+            <dt>GPS</dt>
+            <dd>
+              {telemetry.gpsFix ?? "—"} / {telemetry.gpsSats ?? "—"}
+            </dd>
+          </div>
         </dl>
       </section>
 
@@ -183,11 +330,23 @@ function App() {
           >
             Disarm
           </button>
+          <button
+            disabled={busy || !telemetry.connected}
+            onClick={() => run("TAKEOFF 10m", () => call("takeoff", { altitude_m: 10 }))}
+          >
+            Takeoff 10m
+          </button>
           <button disabled={busy || !telemetry.connected} onClick={() => run("RTL", () => call("rtl"))}>
             RTL
           </button>
           <button disabled={busy || !telemetry.connected} onClick={() => run("LAND", () => call("land"))}>
             Land
+          </button>
+          <button
+            disabled={busy || !telemetry.connected}
+            onClick={() => run("SET_MODE AUTO", () => call("set_mode", { mode: "AUTO" }))}
+          >
+            AUTO
           </button>
         </div>
         <div className="row">

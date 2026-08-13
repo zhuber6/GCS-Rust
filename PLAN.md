@@ -43,6 +43,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 | Layer | Modules | Responsibility |
 |-------|---------|----------------|
 | Domain / pure | `state`, `mode`, `params`, `mission`, `commands` | Types, validation, message builders — unit-test without I/O |
+| UI DTOs | `telemetry_snapshot`, `mission_snapshot` | Serde snapshots for Tauri events / HTTP bridge |
 | Transport | `messages` | Connection strings, GCS heartbeat, summarize |
 | Session facade | `vehicle/` (`mod`, `flight`, `params_ops`, `mission_ops`) | Owns the link; sequences send/recv; thin APIs |
 | CLI / future UI | `gcs_cli`, later Tauri | Call `Vehicle` only — no MAVLink details in UI |
@@ -98,19 +99,19 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Send a few commands from buttons
 - Browser + HTTP bridge for day-to-day UI; Windows Tauri binary later for deploy
 
-### Section 5 — Map & HUD _(current)_
+### Section 5 — Map & HUD _(done)_
 
 - Map with vehicle position / heading
 - Basic attitude / altitude / mode HUD
 - Still single-vehicle focused
 
-### Section 6 — Mission editor UI
+### Section 6 — Mission editor UI _(done)_
 
 - Waypoint list + map editing
 - Upload/download to vehicle
 - Pre-flight checklist lite
 
-### Section 7 — Hardening & hardware
+### Section 7 — Hardening & hardware _(next)_
 
 - Serial radio / USB links
 - Logging (tlog-style or structured)
@@ -169,6 +170,10 @@ ArduPilot can run Lua scripts from `APM/scripts/` (enable with `SCR_ENABLE=1`). 
 | 2026-08-12 | ArduPilot may rewrite seq0 home frame/alt on download                               | Expected FC behavior; compare WP seq≥1 for upload verification, treat home as FC-owned.                                                                                   |
 | 2026-08-12 | Lua scripts via MAVFTP → `APM/scripts/` (Section 8, deferred)                       | Not mission/param traffic; matches Mission Planner/QGC. Requires `SCR_ENABLE` + reboot.                                                                                    |
 | 2026-08-12 | Tauri keeps blocking `Vehicle` + poll thread                                        | Avoids rewriting `gcs_core` to async for Section 4; emit `telemetry` events to React.                                                                                      |
+| 2026-08-12 | Protocol lock on `Vehicle` for mission/param exchanges                              | UI poll thread must not steal `MISSION_*` / `PARAM_*` replies. `poll()` skips while an exchange holds the lock.                                                            |
+| 2026-08-13 | HTTP telemetry uses `try_recv` + background poller; UI does not stack polls         | Blocking TCP `recv` (100ms timeout) plus a single-threaded bridge queued commands behind telemetry, so buttons stayed disabled for tens of seconds.                        |
+| 2026-08-12 | Mission editor uploads `NAV_WAYPOINT` items only                                    | Matches single-drone WP missions; downloaded non-WP commands are shown but rewritten on upload.                                                                            |
+| 2026-08-12 | Leaflet OSM + SVG HUD; speeds from `VFR_HUD` with `GLOBAL_POSITION_INT` fallback    | Copters often have no airspeed; still show GS/climb. Home marker from `HOME_POSITION` (else mission seq0).                                                                 |
 
 ---
 
@@ -272,8 +277,14 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] Shared `TelemetrySnapshot` (attitude + alt MSL) for Tauri/HTTP
 - [x] OSM map with vehicle marker + heading + follow
 - [x] Attitude HUD (ADI + mode/arm/alt/heading readouts)
-- [ ] Trail / home marker polish (optional)
-- [ ] Airspeed / climb rate on HUD when available
+- [x] Trail + home marker (`HOME_POSITION` / mission seq0)
+- [x] Airspeed / groundspeed / climb on HUD (`VFR_HUD`, else GPS velocity)
+
+### Section 6
+
+- [x] Mission DTO + HTTP/Tauri download / upload / clear
+- [x] Waypoint list + map click-to-add + drag-to-move
+- [x] Pre-flight checklist lite (link, GPS, battery, mode, mission, disarmed)
 
 ### Notes (2026-08-12)
 
@@ -285,3 +296,5 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - mavlink crate pinned at **0.18**.
 - Day-to-day UI: browser + HTTP bridge. Native Tauri is for real desktops; Windows binary is the planned ship path.
 - Section 5: Leaflet OSM map + SVG attitude HUD; telemetry DTO shared via `gcs_core::TelemetrySnapshot`.
+- Section 6: editor is WP-only (`NAV_WAYPOINT`); protocol lock keeps the UI poller from racing mission traffic.
+- Removed unused iteration-0 `legacy` link loop and unused Tauri opener plugin.
