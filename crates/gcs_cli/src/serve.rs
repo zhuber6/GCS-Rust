@@ -243,11 +243,12 @@ fn with_vehicle(
     state: &BridgeState,
     f: impl FnOnce(&Vehicle) -> Result<(), gcs_core::GcsError>,
 ) -> Response<Cursor<Vec<u8>>> {
-    let guard = state.vehicle.lock().unwrap();
-    let Some(v) = guard.as_ref() else {
+    // Clone Arc and release the session mutex before protocol work so the
+    // background poller can keep draining the link (see Vehicle::poll).
+    let Some(vehicle) = state.vehicle.lock().unwrap().clone() else {
         return text_error(400, "not connected");
     };
-    match f(v) {
+    match f(&vehicle) {
         Ok(()) => Response::new(
             StatusCode(204),
             cors_headers(),
@@ -263,11 +264,10 @@ fn with_vehicle_json<T: serde::Serialize>(
     state: &BridgeState,
     f: impl FnOnce(&Vehicle) -> Result<T, gcs_core::GcsError>,
 ) -> Response<Cursor<Vec<u8>>> {
-    let guard = state.vehicle.lock().unwrap();
-    let Some(v) = guard.as_ref() else {
+    let Some(vehicle) = state.vehicle.lock().unwrap().clone() else {
         return text_error(400, "not connected");
     };
-    match f(v) {
+    match f(&vehicle) {
         Ok(value) => json_response(&value),
         Err(e) => text_error(500, e.to_string()),
     }

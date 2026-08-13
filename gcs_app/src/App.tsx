@@ -6,7 +6,7 @@ import {
   emptyMission,
   emptyTelemetry,
   isTauri,
-  subscribeTelemetry,
+  startTelemetrySubscription,
   type Mission,
   type MissionItem,
   type Telemetry,
@@ -51,17 +51,7 @@ function App() {
       })
       .catch(() => {});
 
-    let active = true;
-    let stop: (() => void) | undefined;
-    subscribeTelemetry((t) => {
-      if (active) setTelemetry(t);
-    }).then((unsub) => {
-      stop = unsub;
-    });
-    return () => {
-      active = false;
-      stop?.();
-    };
+    return startTelemetrySubscription((t) => setTelemetry(t));
   }, []);
 
   useEffect(() => {
@@ -137,6 +127,7 @@ function App() {
   }, []);
 
   const changeAlt = useCallback((seq: number, alt: number) => {
+    if (!Number.isFinite(alt)) return;
     setMission((prev) => ({
       items: prev.items.map((item) => (item.seq === seq ? { ...item, altM: alt } : item)),
     }));
@@ -152,10 +143,11 @@ function App() {
     });
   }, []);
 
+  // Prefer mission seq0 so the H marker matches the dashed mission path; else FC HOME_POSITION.
   const homeLat =
-    telemetry.homeLatDeg ?? mission.items.find((i) => i.isHome)?.latDeg ?? null;
+    mission.items.find((i) => i.isHome)?.latDeg ?? telemetry.homeLatDeg ?? null;
   const homeLon =
-    telemetry.homeLonDeg ?? mission.items.find((i) => i.isHome)?.lonDeg ?? null;
+    mission.items.find((i) => i.isHome)?.lonDeg ?? telemetry.homeLonDeg ?? null;
 
   return (
     <main className="app">

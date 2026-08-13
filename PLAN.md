@@ -172,6 +172,7 @@ ArduPilot can run Lua scripts from `APM/scripts/` (enable with `SCR_ENABLE=1`). 
 | 2026-08-12 | Tauri keeps blocking `Vehicle` + poll thread                                        | Avoids rewriting `gcs_core` to async for Section 4; emit `telemetry` events to React.                                                                                      |
 | 2026-08-12 | Protocol lock on `Vehicle` for mission/param exchanges                              | UI poll thread must not steal `MISSION_*` / `PARAM_*` replies. `poll()` skips while an exchange holds the lock.                                                            |
 | 2026-08-13 | HTTP telemetry uses `try_recv` + background poller; UI does not stack polls         | Blocking TCP `recv` (100ms timeout) plus a single-threaded bridge queued commands behind telemetry, so buttons stayed disabled for tens of seconds.                        |
+| 2026-08-13 | UI adapters clone `Arc<Vehicle>` then drop session mutex before long ops            | Lets the poller call `poll()` during mission/param exchanges; protocol lock still prevents stealing replies.                                                                |
 | 2026-08-12 | Mission editor uploads `NAV_WAYPOINT` items only                                    | Matches single-drone WP missions; downloaded non-WP commands are shown but rewritten on upload.                                                                            |
 | 2026-08-12 | Leaflet OSM + SVG HUD; speeds from `VFR_HUD` with `GLOBAL_POSITION_INT` fallback    | Copters often have no airspeed; still show GS/climb. Home marker from `HOME_POSITION` (else mission seq0).                                                                 |
 
@@ -181,7 +182,7 @@ ArduPilot can run Lua scripts from `APM/scripts/` (enable with `SCR_ENABLE=1`). 
 
 1. **Async runtime & Tauri boundary** — how much state lives in `gcs_core` vs Tauri commands; event bus shape. *(Section 4 will assume: keep blocking `Vehicle` behind a mutex + background poll thread; revisit if that blocks UI.)*
 2. **Mission model** — custom types vs thin MAVLink wrappers; home/seq=0 rules. *(Mostly decided: custom `Mission` types.)*
-3. **Map stack in React** — Leaflet vs MapLibre vs Cesium (affects UI section only).
+3. ~~**Map stack in React**~~ — decided: Leaflet + OSM (see decision log).
 4. **Whether to adopt `mavkit`** once we hit mission/param complexity.
 5. **MAVFTP + blocking link** — whether FTP transfers need a dedicated session/queue so they don’t starve telemetry (Section 8).
 

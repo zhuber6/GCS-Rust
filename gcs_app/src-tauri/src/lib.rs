@@ -105,9 +105,16 @@ fn with_vehicle<T>(
     state: &GcsState,
     f: impl FnOnce(&Vehicle) -> Result<T, gcs_core::GcsError>,
 ) -> Result<T, String> {
-    let guard = state.vehicle.lock().map_err(|e| e.to_string())?;
-    let v = guard.as_ref().ok_or_else(|| "not connected".to_string())?;
-    f(v).map_err(|e| e.to_string())
+    // Clone Arc and drop the session mutex before long protocol work so the
+    // telemetry poller can keep calling Vehicle::poll (protocol lock skips recv).
+    let vehicle = {
+        let guard = state.vehicle.lock().map_err(|e| e.to_string())?;
+        guard
+            .as_ref()
+            .cloned()
+            .ok_or_else(|| "not connected".to_string())?
+    };
+    f(&vehicle).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

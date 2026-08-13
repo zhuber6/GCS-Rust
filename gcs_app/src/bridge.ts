@@ -79,6 +79,13 @@ export function emptyMission(): Mission {
   return { items: [] };
 }
 
+/** Parse an altitude field; empty/invalid keeps `fallback` (avoids NaN in mission state). */
+export function parseAltMeters(raw: string, fallback: number): number {
+  if (raw.trim() === "") return fallback;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : fallback;
+}
+
 async function httpCall<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   const res = await fetch(`${API_BASE}/${cmd}`, {
     method: "POST",
@@ -135,4 +142,26 @@ export async function subscribeTelemetry(onData: (t: Telemetry) => void): Promis
       });
   }, 250);
   return () => window.clearInterval(id);
+}
+
+/**
+ * Subscribe and wire React cleanup safely even if unmount happens before the
+ * async subscribe resolves.
+ */
+export function startTelemetrySubscription(
+  onData: (t: Telemetry) => void,
+): () => void {
+  let cancelled = false;
+  let stop: (() => void) | undefined;
+  subscribeTelemetry(onData).then((unsub) => {
+    if (cancelled) {
+      unsub();
+      return;
+    }
+    stop = unsub;
+  });
+  return () => {
+    cancelled = true;
+    stop?.();
+  };
 }

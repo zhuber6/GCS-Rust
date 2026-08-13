@@ -1,4 +1,5 @@
 import type { Mission, MissionItem } from "./bridge";
+import { parseAltMeters } from "./bridge";
 
 type Props = {
   mission: Mission;
@@ -48,7 +49,7 @@ export function MissionPanel({
         <button disabled={disabled} onClick={onDownload}>
           Download
         </button>
-        <button disabled={disabled || mission.items.length === 0} onClick={onUpload}>
+        <button disabled={disabled || wps.length === 0} onClick={onUpload}>
           Upload
         </button>
         <button disabled={disabled} onClick={onClearVehicle}>
@@ -76,7 +77,7 @@ export function MissionPanel({
             min={1}
             step={1}
             value={defaultAlt}
-            onChange={(e) => onDefaultAlt(Number(e.target.value) || 20)}
+            onChange={(e) => onDefaultAlt(parseAltMeters(e.target.value, defaultAlt))}
             disabled={busy}
           />
           m
@@ -129,7 +130,7 @@ function MissionRow({
           min={0}
           step={1}
           value={item.altM}
-          onChange={(e) => onChangeAlt(item.seq, Number(e.target.value))}
+          onChange={(e) => onChangeAlt(item.seq, parseAltMeters(e.target.value, item.altM))}
           disabled={busy || item.isHome}
         />
         m
