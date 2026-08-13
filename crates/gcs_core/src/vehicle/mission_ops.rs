@@ -15,6 +15,7 @@ impl Vehicle {
         timeout: Duration,
         mut on_progress: impl FnMut(usize, u16),
     ) -> Result<Mission, GcsError> {
+        let _protocol = self.lock_protocol();
         let (sys, comp) = self.target()?;
         self.send_raw(&mission::request_list(sys, comp))?;
 
@@ -84,6 +85,7 @@ impl Vehicle {
         mut on_progress: impl FnMut(u16, u16),
     ) -> Result<(), GcsError> {
         mission.validate()?;
+        let _protocol = self.lock_protocol();
         let (sys, comp) = self.target()?;
         let count = mission.len() as u16;
         self.send_raw(&mission::count(sys, comp, count))?;
@@ -140,6 +142,7 @@ impl Vehicle {
 
     /// Clear all mission items on the vehicle.
     pub fn clear_mission(&self, timeout: Duration) -> Result<(), GcsError> {
+        let _protocol = self.lock_protocol();
         let (sys, comp) = self.target()?;
         self.send_raw(&mission::clear_all(sys, comp))?;
 

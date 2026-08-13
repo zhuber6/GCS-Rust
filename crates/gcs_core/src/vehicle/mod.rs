@@ -32,6 +32,9 @@ pub struct Vehicle {
     _hb_thread: Option<JoinHandle<()>>,
     streams_requested: AtomicBool,
     connection: String,
+    /// Held for the duration of a protocol exchange (mission/params) so the UI
+    /// poll thread does not steal those replies.
+    protocol: Mutex<()>,
 }
 
 impl Vehicle {
@@ -73,7 +76,12 @@ impl Vehicle {
             _hb_thread: Some(hb_thread),
             streams_requested: AtomicBool::new(false),
             connection: connection.to_string(),
+            protocol: Mutex::new(()),
         })
+    }
+
+    pub(crate) fn lock_protocol(&self) -> std::sync::MutexGuard<'_, ()> {
+        self.protocol.lock().expect("protocol lock")
     }
 
     pub fn connection_string(&self) -> &str {
@@ -115,25 +123,58 @@ impl Vehicle {
         Ok(())
     }
 
-    /// Receive one message (if available), ingest telemetry/params, return it for protocol handlers.
+    /// Receive one message. `blocking` uses the crate `recv()` (TCP ~100ms read
+    /// timeout). Polling must use non-blocking `try_recv()` or the HTTP bridge
+    /// stalls behind telemetry.
     pub(crate) fn recv_next(&self) -> Result<Option<(MavHeader, MavMessage)>, GcsError> {
-        match self.conn.recv() {
+        self.recv_one(true)
+    }
+
+    pub(crate) fn try_recv_next(&self) -> Result<Option<(MavHeader, MavMessage)>, GcsError> {
+        self.recv_one(false)
+    }
+
+    fn recv_one(&self, blocking: bool) -> Result<Option<(MavHeader, MavMessage)>, GcsError> {
+        let result = if blocking {
+            self.conn.recv()
+        } else {
+            self.conn.try_recv()
+        };
+        match result {
             Ok((header, msg)) => {
                 self.ingest(&header, &msg);
                 self.maybe_request_streams()?;
                 Ok(Some((header, msg)))
             }
-            Err(MessageReadError::Io(e)) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(None),
+            Err(MessageReadError::Io(e))
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::WouldBlock
+                        | std::io::ErrorKind::TimedOut
+                        | std::io::ErrorKind::Interrupted
+                ) =>
+            {
+                Ok(None)
+            }
             Err(MessageReadError::Io(e)) => Err(GcsError::Io(e)),
             Err(_) => Ok(None),
         }
     }
 
     /// Process available inbound messages. Returns count received.
+    ///
+    /// No-op while a mission/param exchange holds [`Self::lock_protocol`].
     pub fn poll(&self) -> Result<usize, GcsError> {
+        let Ok(_guard) = self.protocol.try_lock() else {
+            return Ok(0);
+        };
+        self.poll_unlocked()
+    }
+
+    pub(crate) fn poll_unlocked(&self) -> Result<usize, GcsError> {
         let mut received = 0usize;
         for _ in 0..128 {
-            match self.recv_next()? {
+            match self.try_recv_next()? {
                 Some(_) => received += 1,
                 None => break,
             }

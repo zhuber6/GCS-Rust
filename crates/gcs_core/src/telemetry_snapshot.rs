@@ -20,6 +20,13 @@ pub struct TelemetrySnapshot {
     pub pitch_deg: Option<f32>,
     pub yaw_deg: Option<f32>,
     pub voltage_v: Option<f32>,
+    pub gps_sats: Option<u8>,
+    pub gps_fix: Option<String>,
+    pub home_lat_deg: Option<f64>,
+    pub home_lon_deg: Option<f64>,
+    pub airspeed_m_s: Option<f32>,
+    pub groundspeed_m_s: Option<f32>,
+    pub climb_m_s: Option<f32>,
     pub summary: String,
 }
 
@@ -40,6 +47,13 @@ impl TelemetrySnapshot {
             pitch_deg: None,
             yaw_deg: None,
             voltage_v: None,
+            gps_sats: None,
+            gps_fix: None,
+            home_lat_deg: None,
+            home_lon_deg: None,
+            airspeed_m_s: None,
+            groundspeed_m_s: None,
+            climb_m_s: None,
             summary: "disconnected".into(),
         }
     }
@@ -60,6 +74,19 @@ impl TelemetrySnapshot {
             pitch_deg: state.attitude.map(|a| a.pitch_deg),
             yaw_deg: state.attitude.map(|a| a.yaw_deg),
             voltage_v: state.battery.map(|b| b.voltage_v),
+            gps_sats: state.gps.map(|g| g.satellites),
+            gps_fix: state.gps.map(|g| g.fix_label()),
+            home_lat_deg: state.home.map(|p| p.lat_deg),
+            home_lon_deg: state.home.map(|p| p.lon_deg),
+            airspeed_m_s: state.vfr.map(|v| v.airspeed_m_s),
+            groundspeed_m_s: state
+                .vfr
+                .map(|v| v.groundspeed_m_s)
+                .or_else(|| state.velocity.map(|v| v.groundspeed_m_s)),
+            climb_m_s: state
+                .vfr
+                .map(|v| v.climb_m_s)
+                .or_else(|| state.velocity.map(|v| v.climb_m_s)),
             summary: state.summary_line(),
         }
     }

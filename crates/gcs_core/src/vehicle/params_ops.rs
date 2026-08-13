@@ -15,6 +15,7 @@ impl Vehicle {
         timeout: Duration,
         mut on_progress: impl FnMut(usize, Option<u16>),
     ) -> Result<ParamStore, GcsError> {
+        let _protocol = self.lock_protocol();
         let (sys, comp) = self.target()?;
         {
             let mut store = self.params.lock().expect("params lock");
@@ -25,7 +26,7 @@ impl Vehicle {
         let deadline = Instant::now() + timeout;
         let mut last_report = Instant::now();
         while Instant::now() < deadline {
-            self.poll()?;
+            self.poll_unlocked()?;
             let store = self.params.lock().expect("params lock");
             let have = store.len();
             let expected = store.expected_count();
@@ -50,13 +51,18 @@ impl Vehicle {
 
     /// Fetch a single parameter by name (updates local store).
     pub fn fetch_param(&self, name: &str, timeout: Duration) -> Result<Param, GcsError> {
+        let _protocol = self.lock_protocol();
+        self.fetch_param_inner(name, timeout)
+    }
+
+    fn fetch_param_inner(&self, name: &str, timeout: Duration) -> Result<Param, GcsError> {
         let (sys, comp) = self.target()?;
         let key = params::normalize_param_name(name);
         self.send_raw(&params::request_read(sys, comp, &key))?;
 
         let deadline = Instant::now() + timeout;
         while Instant::now() < deadline {
-            self.poll()?;
+            self.poll_unlocked()?;
             if let Some(p) = self.params.lock().expect("params lock").get(&key).cloned() {
                 return Ok(p);
             }
@@ -67,11 +73,12 @@ impl Vehicle {
 
     /// Set a parameter. Uses known type from the store when available; otherwise REAL32.
     pub fn set_param(&self, name: &str, value: f32, timeout: Duration) -> Result<Param, GcsError> {
+        let _protocol = self.lock_protocol();
         let (sys, comp) = self.target()?;
         let key = params::normalize_param_name(name);
 
         if self.params.lock().expect("params lock").get(&key).is_none() {
-            let _ = self.fetch_param(&key, Duration::from_secs(2));
+            let _ = self.fetch_param_inner(&key, Duration::from_secs(2));
         }
         let param_type = self
             .params
@@ -86,7 +93,7 @@ impl Vehicle {
 
         let deadline = Instant::now() + timeout;
         while Instant::now() < deadline {
-            self.poll()?;
+            self.poll_unlocked()?;
             if let Some(p) = self.params.lock().expect("params lock").get(&key).cloned() {
                 return Ok(p);
             }

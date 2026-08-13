@@ -37,6 +37,30 @@ pub struct Gps {
     pub lon_deg: f64,
 }
 
+impl Gps {
+    pub fn fix_label(self) -> String {
+        let raw = format!("{:?}", self.fix);
+        raw.strip_prefix("GPS_FIX_TYPE_")
+            .unwrap_or(&raw)
+            .to_string()
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Velocity {
+    /// Horizontal ground speed (m/s).
+    pub groundspeed_m_s: f32,
+    /// Climb rate, positive up (m/s).
+    pub climb_m_s: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VfrHud {
+    pub airspeed_m_s: f32,
+    pub groundspeed_m_s: f32,
+    pub climb_m_s: f32,
+}
+
 /// Aggregated view of the locked vehicle.
 #[derive(Debug, Clone, PartialEq)]
 pub struct VehicleState {
@@ -53,6 +77,9 @@ pub struct VehicleState {
     pub attitude: Option<Attitude>,
     pub battery: Option<Battery>,
     pub gps: Option<Gps>,
+    pub home: Option<Position>,
+    pub velocity: Option<Velocity>,
+    pub vfr: Option<VfrHud>,
     pub last_heartbeat: Option<Instant>,
     pub last_update: Option<Instant>,
     pub rx_count: u64,
@@ -74,6 +101,9 @@ impl Default for VehicleState {
             attitude: None,
             battery: None,
             gps: None,
+            home: None,
+            velocity: None,
+            vfr: None,
             last_heartbeat: None,
             last_update: None,
             rx_count: 0,
@@ -149,6 +179,30 @@ impl VehicleState {
                     lon_deg: gp.lon as f64 / 1e7,
                     alt_msl_m: gp.alt as f32 / 1000.0,
                     relative_alt_m: gp.relative_alt as f32 / 1000.0,
+                });
+                let vx = gp.vx as f32 / 100.0;
+                let vy = gp.vy as f32 / 100.0;
+                let vz = gp.vz as f32 / 100.0; // MAVLink: positive down
+                self.velocity = Some(Velocity {
+                    groundspeed_m_s: (vx * vx + vy * vy).sqrt(),
+                    climb_m_s: -vz,
+                });
+                true
+            }
+            MavMessage::VFR_HUD(hud) if self.accepts(header) => {
+                self.vfr = Some(VfrHud {
+                    airspeed_m_s: hud.airspeed,
+                    groundspeed_m_s: hud.groundspeed,
+                    climb_m_s: hud.climb,
+                });
+                true
+            }
+            MavMessage::HOME_POSITION(hp) if self.accepts(header) => {
+                self.home = Some(Position {
+                    lat_deg: hp.latitude as f64 / 1e7,
+                    lon_deg: hp.longitude as f64 / 1e7,
+                    alt_msl_m: hp.altitude as f32 / 1000.0,
+                    relative_alt_m: 0.0,
                 });
                 true
             }
@@ -330,6 +384,44 @@ mod tests {
         assert!((batt.voltage_v - 12.6).abs() < 1e-3);
         assert_eq!(batt.current_a, Some(1.5));
         assert_eq!(batt.remaining_pct, Some(80));
+    }
+
+    #[test]
+    fn applies_vfr_hud_and_home() {
+        use mavlink::dialects::ardupilotmega::{HOME_POSITION_DATA, VFR_HUD_DATA};
+
+        let mut state = VehicleState::default();
+        let (h, m) = vehicle_hb(0, false);
+        state.apply(&h, &m);
+
+        let hud = MavMessage::VFR_HUD(VFR_HUD_DATA {
+            airspeed: 0.5,
+            groundspeed: 3.2,
+            heading: 90,
+            throttle: 40,
+            alt: 12.0,
+            climb: 0.4,
+        });
+        assert!(state.apply(&h, &hud));
+        let vfr = state.vfr.unwrap();
+        assert!((vfr.groundspeed_m_s - 3.2).abs() < 1e-3);
+        assert!((vfr.climb_m_s - 0.4).abs() < 1e-3);
+
+        let home = MavMessage::HOME_POSITION(HOME_POSITION_DATA {
+            latitude: 423_898_000,
+            longitude: -711_476_000,
+            altitude: 14_000,
+            x: 0.0,
+            y: 0.0,
+            z: 0.0,
+            q: [1.0, 0.0, 0.0, 0.0],
+            approach_x: 0.0,
+            approach_y: 0.0,
+            approach_z: 0.0,
+        });
+        assert!(state.apply(&h, &home));
+        let pos = state.home.unwrap();
+        assert!((pos.lat_deg - 42.3898).abs() < 1e-6);
     }
 
     #[test]
