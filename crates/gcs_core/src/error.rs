@@ -40,4 +40,6 @@ pub enum GcsError {
     CommandTimeout(String),
     #[error("command {command} rejected: {result}")]
     CommandRejected { command: String, result: String },
+    #[error("MAVLink FTP: {0}")]
+    Ftp(#[from] crate::mavftp::FtpError),
 }

@@ -62,6 +62,9 @@ enum Command {
     /// Mission download / upload / clear / demo
     #[command(subcommand)]
     Mission(MissionCmd),
+    /// Onboard Lua scripts via MAVFTP (`APM/scripts/`)
+    #[command(subcommand)]
+    Scripts(ScriptsCmd),
     /// HTTP bridge for browser UI development
     Serve {
         #[arg(long, default_value = "127.0.0.1:8787")]
@@ -112,6 +115,45 @@ enum MissionCmd {
     },
     /// Show last mission held in the local Vehicle session
     Show,
+}
+
+#[derive(Debug, Subcommand)]
+enum ScriptsCmd {
+    /// List files under `APM/scripts/`
+    List {
+        #[arg(long, default_value_t = 30)]
+        timeout_secs: u64,
+    },
+    /// Upload a local `.lua` file to `APM/scripts/`
+    Upload {
+        /// Local path to the script
+        path: PathBuf,
+        /// Remote file name (defaults to local basename)
+        #[arg(long)]
+        name: Option<String>,
+        #[arg(long, default_value_t = 60)]
+        timeout_secs: u64,
+    },
+    /// Download a script from `APM/scripts/` to a local path
+    Download {
+        /// Remote file name (or full path under APM/scripts)
+        name: String,
+        /// Local destination path
+        path: PathBuf,
+        #[arg(long, default_value_t = 60)]
+        timeout_secs: u64,
+    },
+    /// Delete a script from `APM/scripts/`
+    Delete {
+        name: String,
+        #[arg(long, default_value_t = 30)]
+        timeout_secs: u64,
+    },
+    /// Set `SCR_ENABLE=1` (reboot the vehicle afterwards for scripting to start)
+    Enable {
+        #[arg(long, default_value_t = 10)]
+        timeout_secs: u64,
+    },
 }
 
 fn main() -> ExitCode {
@@ -240,6 +282,7 @@ fn run(
         }
         Command::Params(p) => run_params(&vehicle, p)?,
         Command::Mission(m) => run_mission(&vehicle, m)?,
+        Command::Scripts(s) => run_scripts(&vehicle, s)?,
         Command::Serve { .. } => unreachable!("serve handled in main"),
     }
 
@@ -355,6 +398,56 @@ fn run_mission(vehicle: &Vehicle, cmd: MissionCmd) -> Result<(), gcs_core::GcsEr
             } else {
                 println!("{mission}");
             }
+        }
+    }
+    Ok(())
+}
+
+fn run_scripts(vehicle: &Vehicle, cmd: ScriptsCmd) -> Result<(), gcs_core::GcsError> {
+    use gcs_core::EntryKind;
+    match cmd {
+        ScriptsCmd::List { timeout_secs } => {
+            println!("listing APM/scripts/ and scripts/ …");
+            let entries = vehicle.list_scripts(Duration::from_secs(timeout_secs))?;
+            if entries.is_empty() {
+                println!("(empty — directories missing until first upload)");
+            }
+            for (dir, e) in &entries {
+                match e.kind {
+                    EntryKind::File => {
+                        let size = e.size.map(|n| format!(" ({n} bytes)")).unwrap_or_default();
+                        println!("  F  {dir}/{}{size}", e.name);
+                    }
+                    EntryKind::Directory => println!("  D  {dir}/{}/", e.name),
+                    EntryKind::Skip => println!("  S  {dir}/{}", e.name),
+                }
+            }
+            println!("({} entries)", entries.len());
+        }
+        ScriptsCmd::Upload {
+            path,
+            name,
+            timeout_secs,
+        } => {
+            let remotes =
+                vehicle.upload_script(&path, name.as_deref(), Duration::from_secs(timeout_secs))?;
+            println!("uploaded {} → {}", path.display(), remotes.join(", "));
+        }
+        ScriptsCmd::Download {
+            name,
+            path,
+            timeout_secs,
+        } => {
+            vehicle.download_script(&name, &path, Duration::from_secs(timeout_secs))?;
+            println!("downloaded {name} → {}", path.display());
+        }
+        ScriptsCmd::Delete { name, timeout_secs } => {
+            vehicle.delete_script(&name, Duration::from_secs(timeout_secs))?;
+            println!("deleted {name}");
+        }
+        ScriptsCmd::Enable { timeout_secs } => {
+            vehicle.enable_scripting(Duration::from_secs(timeout_secs))?;
+            println!("SCR_ENABLE=1 set — reboot the vehicle for scripting to start");
         }
     }
     Ok(())

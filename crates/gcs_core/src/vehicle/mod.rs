@@ -4,6 +4,7 @@
 //! This module owns the MAVLink connection and thin APIs that sequence protocol exchanges.
 
 mod flight;
+mod ftp_ops;
 mod mission_ops;
 mod params_ops;
 
@@ -36,7 +37,7 @@ pub struct Vehicle {
     _hb_thread: Option<JoinHandle<()>>,
     streams_requested: AtomicBool,
     connection: String,
-    /// Held for the duration of a protocol exchange (mission/params) so the UI
+    /// Held for the duration of a protocol exchange (mission/params/FTP) so the UI
     /// poll thread does not steal those replies.
     protocol: Mutex<()>,
     loggers: Mutex<Vec<Arc<dyn MavLogger>>>,

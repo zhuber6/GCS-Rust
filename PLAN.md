@@ -56,7 +56,7 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 4. Gate live SITL checks behind `GCS_SITL_TEST=1`; default `./scripts/test.sh` stays fast.
 5. Document minor assumptions in the decision log; stop for system-level redesigns.
 
-**CLI + planned Tauri UI.** Lua/MAVFTP is planned as Section 8 (deferred).
+**CLI + planned Tauri UI.** Section 8 (Lua/MAVFTP) is in progress (CLI done; UI panel later).
 
 ---
 
@@ -118,21 +118,26 @@ Replace Mission Planner for day-to-day single-drone workflows: connect to an Ard
 - Failures, timeouts, link quality
 - Packaging / release
 
-### Section 8 — Onboard Lua scripts (MAVFTP) _(planned, deferred)_
+### Section 8 — Onboard Lua scripts (MAVFTP) _(in progress)_
 
-ArduPilot can run Lua scripts from `APM/scripts/` (enable with `SCR_ENABLE=1`). Upload is **not** mission/param protocol — it is filesystem transfer, usually **MAVLink FTP** (same path Mission Planner / QGC use).
+ArduPilot can run Lua scripts from `APM/scripts/` (enable with `SCR_ENABLE=1`). Upload is **not** mission/param protocol — it is filesystem transfer via **MAVLink FTP** (same path Mission Planner / QGC use).
 
-**Scope when we get here:**
+**Done:**
 
-- MAVFTP client module in `gcs_core` (list / put / get / delete under `APM/scripts/`)
-- Ensure scripting enabled (`SCR_ENABLE`) via existing param API; document reboot requirement
-- CLI: `scripts list|upload|download|delete`
-- Later UI: simple script manager panel
-- SITL notes: scripts dir beside sim / Docker volume; verify with a tiny `hello_world.lua`
+- MAVFTP client in `gcs_core` (`mavftp` + `vehicle/ftp_ops`) — list / put / get / delete under `APM/scripts/`
+- `scripts enable` sets `SCR_ENABLE=1` via params (reboot still required)
+- CLI: `scripts list|upload|download|delete|enable`
+- Sample `sitl/scripts/hello_world.lua`
+
+**Still open:**
+
+- UI script manager panel (STATUSTEXT console would help for Lua)
+
+SITL: `sitl_up.sh local` + `sitl/extra.parm` (`SCR_ENABLE 1`) + bind-mounted `sitl/scripts/`. Stock `radarku` image FTP worker can still crash.
 
 **Out of scope initially:** editing Lua in-app, signing scripts, embedding scripts in custom firmware.
 
-**Design note:** keep FTP separate from `mission` / `params` modules; `Vehicle` only orchestrates. Discuss if we hit a system-level FTP/session conflict with the blocking link model.
+**Design note:** FTP uses the same `Vehicle` protocol lock as mission/params so the UI poller cannot steal `FILE_TRANSFER_PROTOCOL` replies.
 
 ---
 
@@ -263,12 +268,12 @@ cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5760
 - [x] Refactor: `vehicle/` split (`flight`, `params_ops`, `mission_ops`) + architecture notes in PLAN
 - [x] Verified on SITL (clear → upload 4 items → download)
 
-### Section 8 (planned)
+### Section 8 (in progress)
 
-- [ ] MAVFTP client for `APM/scripts/` (list/upload/download/delete)
-- [ ] `SCR_ENABLE` + reboot docs / helpers
-- [ ] CLI `scripts …` and later UI panel
-- [ ] SITL verification with a sample Lua script
+- [x] MAVFTP client for `APM/scripts/` (list/upload/download/delete)
+- [x] `SCR_ENABLE` helper (`scripts enable`) + reboot docs
+- [x] CLI `scripts …` (UI panel later)
+- [x] SITL verification on `sitl_up.sh local` (`hello_world.lua` + pingpong via bind-mounted `sitl/scripts/`)
 
 ### Section 4
 
