@@ -1,4 +1,7 @@
-//! Local HTTP bridge so the React UI can run in a normal browser during development.
+//! HTTP bridge for the browser UI (`gcs_cli serve` / `./scripts/ui_browser.sh`).
+//!
+//! Same `Vehicle` session as the CLI. Long mission/param/FTP ops clone `Arc<Vehicle>`
+//! and drop the session mutex so the poller can keep draining telemetry.
 
 use gcs_core::{CopterMode, MissionDto, TelemetrySnapshot, Vehicle, DEFAULT_SITL_CONNECTION};
 use serde::Deserialize;

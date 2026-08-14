@@ -1,7 +1,8 @@
 //! Vehicle session: link lifecycle and orchestration facade.
 //!
-//! Domain logic lives in sibling modules (`state`, `params`, `mission`, `commands`).
-//! This module owns the MAVLink connection and thin APIs that sequence protocol exchanges.
+//! Domain logic lives in sibling modules (`state`, `params`, `mission`, `commands`, `mavftp`).
+//! This module owns the MAVLink connection. Ops live in `flight`, `params_ops`,
+//! `mission_ops`, and `ftp_ops` (protocol lock held for the duration of each exchange).
 
 mod flight;
 mod ftp_ops;

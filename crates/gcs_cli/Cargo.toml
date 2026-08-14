@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "CLI for testing gcs_core against ArduPilot SITL"
+description = "CLI and HTTP bridge for a single-drone ArduPilot GCS"
 
 [[bin]]
 name = "gcs_cli"

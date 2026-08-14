@@ -1,23 +1,23 @@
 # gcs_app (Tauri + React)
 
-Minimal desktop UI over `gcs_core`: connect, map + HUD, mission editor, telemetry, flight commands.
+Map, attitude HUD, flight commands, waypoint editor, and a light preflight checklist. Same UI in a browser (HTTP bridge) or a native Tauri window.
 
-## Dev UI (browser + HTTP bridge)
+**Not in the UI:** parameter editor, Lua script manager, STATUSTEXT / message log. Use `gcs_cli` for those.
 
-Day-to-day development path: Vite in a normal browser, backend via `gcs_cli serve`.
+## Browser (demo path)
 
 ```bash
 # repo root
-./scripts/sitl_up.sh          # optional
+./scripts/sitl_up.sh local    # vehicle
 ./scripts/ui_browser.sh
-# open http://localhost:1420
+# http://localhost:1420
 ```
 
-Connect with `tcpout:127.0.0.1:5760`.
+Connect with `tcpout:127.0.0.1:5760`. That port is a single client; CLI logging should use `tcpout:127.0.0.1:5762`.
 
 ## Native Tauri
 
-Needs WebKit/GTK on Linux. On Ubuntu/Debian:
+Linux needs WebKit/GTK:
 
 ```bash
 sudo apt update
@@ -27,15 +27,14 @@ sudo apt install -y \
   librsvg2-dev patchelf
 ```
 
-See also: https://tauri.app/start/prerequisites/
+See https://tauri.app/start/prerequisites/
 
 ```bash
 ./scripts/tauri_dev.sh
-# or: cd gcs_app && npm install && npm run tauri dev
 ```
 
-A Windows installable binary is built via GitHub Actions — see [docs/windows-packaging.md](../docs/windows-packaging.md).
+Windows installer: [docs/windows-packaging.md](../docs/windows-packaging.md).
 
-## Design note
+## How it talks to the vehicle
 
-Blocking `Vehicle` stays in `gcs_core`. The Tauri process holds `Arc<Vehicle>` behind a mutex and a poll thread emits `telemetry` events (~4 Hz). Mission/param exchanges take a protocol lock so that poller does not steal replies. Revisit async if that becomes a bottleneck. The same commands are exposed over HTTP by `gcs_cli serve` for browser mode.
+`gcs_core::Vehicle` is blocking. Tauri (and `gcs_cli serve`) hold `Arc<Vehicle>`, poll telemetry on a background thread, and take a **protocol lock** during mission / param / FTP exchanges so the poller does not steal replies.

@@ -10,7 +10,7 @@ use gcs_core::{open_log, CopterMode, Mission, Vehicle, DEFAULT_SITL_CONNECTION};
 #[derive(Debug, Parser)]
 #[command(
     name = "gcs_cli",
-    about = "Rust GCS CLI: monitor ArduPilot telemetry and send high-level commands"
+    about = "Single-drone ArduPilot GCS: telemetry, commands, params, missions, Lua/MAVFTP"
 )]
 struct Args {
     /// MAVLink connection string (udpin / udpout / tcpout / …)

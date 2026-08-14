@@ -1,8 +1,8 @@
 //! Tauri shell over `gcs_core::Vehicle`.
 //!
-//! Assumption (PLAN open decision #1): keep blocking `Vehicle` behind a mutex and a
-//! background poll thread that emits `telemetry` events. Revisit async if this starves UI.
-//! Mission/param exchanges take `Vehicle`'s protocol lock so this poller skips recv.
+//! Blocking `Vehicle` stays behind a mutex. A poll thread emits `telemetry` events
+//! to React. Mission/param/FTP exchanges take Vehicle's protocol lock so this
+//! poller does not steal replies. Revisit async if polling starves the UI.
 
 use gcs_core::{CopterMode, MissionDto, TelemetrySnapshot, Vehicle, DEFAULT_SITL_CONNECTION};
 use std::sync::atomic::{AtomicBool, Ordering};
