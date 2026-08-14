@@ -22,18 +22,18 @@ Lua printouts (optional second terminal; 5760 is already used by the UI):
 cargo run -p gcs_cli -- --connection tcpout:127.0.0.1:5762 --log logs/sitl.jsonl monitor
 ```
 
-Stop the sim with `./scripts/sitl_down.sh`.
+Stop the sim with `./scripts/sitl_down.sh`. All CLI commands: `cargo run -p gcs_cli -- --help` (see [CLI](#cli)).
 
 ## What it does
 
-| | UI (browser / Tauri) | CLI (`gcs_cli`) |
-|---|---|---|
-| Telemetry, map, HUD, link quality | yes | `monitor` |
-| Arm / disarm / mode / takeoff / RTL / land | yes | matching subcommands |
-| Waypoint mission edit + upload/download | yes | `mission …` |
-| Parameters | — | `params …` |
-| Onboard Lua via MAVFTP | — | `scripts …` |
-| Session log | — | `--log path.jsonl` or `--log path.tlog` |
+|                                            | UI (browser / Tauri) | CLI (`gcs_cli`)                         |
+| ------------------------------------------ | -------------------- | --------------------------------------- |
+| Telemetry, map, HUD, link quality          | yes                  | `monitor`                               |
+| Arm / disarm / mode / takeoff / RTL / land | yes                  | matching subcommands                    |
+| Waypoint mission edit + upload/download    | yes                  | `mission …`                             |
+| Parameters                                 | —                    | `params …`                              |
+| Onboard Lua via MAVFTP                     | —                    | `scripts …`                             |
+| Session log                                | —                    | `--log path.jsonl` or `--log path.tlog` |
 
 SITL TCP **5760 waits for a GCS** before the firmware runs. Hardware does not; it flies with or without you.
 
@@ -55,16 +55,37 @@ Native Tauri on Linux also needs WebKit/GTK — see [`gcs_app/README.md`](gcs_ap
 
 ## CLI
 
-Default connection is Docker SITL: `tcpout:127.0.0.1:5760`.
+The full command list is **`--help`** (clap). The `--` after `gcs_cli` is required so Cargo does not steal the flags:
 
 ```bash
-cargo run -p gcs_cli -- monitor
-cargo run -p gcs_cli -- mission upload-demo
-cargo run -p gcs_cli -- params get RTL_ALT
-cargo run -p gcs_cli -- scripts list
+cargo run -p gcs_cli -- --help
+cargo run -p gcs_cli -- params --help
+cargo run -p gcs_cli -- mission --help
+cargo run -p gcs_cli -- scripts --help
 ```
 
-Other links: `udpin:0.0.0.0:14550` (UDP), `serial:/dev/ttyUSB0:57600` (Linux radio), `serial:COM3:57600` (Windows).
+No subcommand means `monitor`. Global flags (before the subcommand):
+
+| Flag                 | Default                 | Meaning                                                              |
+| -------------------- | ----------------------- | -------------------------------------------------------------------- |
+| `--connection <STR>` | `tcpout:127.0.0.1:5760` | MAVLink link                                                         |
+| `--state-hz <N>`     | `1`                     | How often `monitor` prints the summary line                          |
+| `--log <PATH>`       | none (repeatable)       | Session log: `.tlog` = Mission Planner binary, anything else = JSONL |
+
+Other `--connection` values: `udpin:0.0.0.0:14550` (UDP), `serial:/dev/ttyUSB0:57600` (Linux radio), `serial:COM3:57600` (Windows).
+
+| Command            | Examples                                                                                                                |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `monitor`          | `cargo run -p gcs_cli -- monitor`                                                                                       |
+| `arm` / `disarm`   | `cargo run -p gcs_cli -- arm`                                                                                           |
+| `mode <MODE>`      | `cargo run -p gcs_cli -- mode GUIDED`                                                                                   |
+| `takeoff [alt_m]`  | `cargo run -p gcs_cli -- takeoff 10`                                                                                    |
+| `rtl` / `land`     | `cargo run -p gcs_cli -- rtl`                                                                                           |
+| `dump --seconds N` | `cargo run -p gcs_cli -- dump --seconds 5`                                                                              |
+| `params …`         | `download`, `get RTL_ALT`, `set RTL_ALT 1500`, `list --filter RTL`, `export out.param`, `apply out.param`               |
+| `mission …`        | `download`, `upload-demo --alt-m 20`, `clear`, `show`                                                                   |
+| `scripts …`        | `list`, `upload sitl/scripts/hello_world.lua`, `download hello_world.lua ./out.lua`, `delete hello_world.lua`, `enable` |
+| `serve`            | `cargo run -p gcs_cli -- serve --bind 127.0.0.1:8787` (used by `ui_browser.sh`)                                         |
 
 Hardware Lua: `scripts enable` sets `SCR_ENABLE=1`; reboot so the scripting engine starts. SITL already enables it via [`sitl/extra.parm`](sitl/extra.parm).
 
@@ -85,10 +106,10 @@ Windows installer + `gcs_cli.exe`: [docs/windows-packaging.md](docs/windows-pack
 
 ## Layout
 
-| Path | Role |
-|------|------|
-| `crates/gcs_core` | Domain types + `Vehicle` session (MAVLink) |
-| `crates/gcs_cli` | CLI + HTTP bridge (`serve`) |
-| `gcs_app/` | Tauri 2 + React UI |
-| `sitl/` | Docker SITL, `extra.parm`, sample Lua |
-| `scripts/` | `sitl_up.sh`, `ui_browser.sh`, `test.sh`, … |
+| Path              | Role                                        |
+| ----------------- | ------------------------------------------- |
+| `crates/gcs_core` | Domain types + `Vehicle` session (MAVLink)  |
+| `crates/gcs_cli`  | CLI + HTTP bridge (`serve`)                 |
+| `gcs_app/`        | Tauri 2 + React UI                          |
+| `sitl/`           | Docker SITL, `extra.parm`, sample Lua       |
+| `scripts/`        | `sitl_up.sh`, `ui_browser.sh`, `test.sh`, … |

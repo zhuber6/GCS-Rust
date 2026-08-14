@@ -4,10 +4,10 @@ In-repo copter simulator for GCS demos. No separate ArduPilot checkout required.
 
 ## Which image
 
-| Command | Image | Use |
-|---------|--------|-----|
-| `./scripts/sitl_up.sh local` | Built here (`Copter-4.5.7`) | **Demos and Lua.** MAVFTP works; `SCR_ENABLE` from `extra.parm`. |
-| `./scripts/sitl_up.sh` | Prebuilt `radarku/ardupilot-sitl` | Fast heartbeat/telemetry only. Older firmware; MAVFTP can crash. |
+| Command                      | Image                             | Use                                                              |
+| ---------------------------- | --------------------------------- | ---------------------------------------------------------------- |
+| `./scripts/sitl_up.sh local` | Built here (`Copter-4.5.7`)       | **Demos and Lua.** MAVFTP works; `SCR_ENABLE` from `extra.parm`. |
+| `./scripts/sitl_up.sh`       | Prebuilt `radarku/ardupilot-sitl` | Fast heartbeat/telemetry only. Older firmware; MAVFTP can crash. |
 
 Connect: `tcpout:127.0.0.1:5760`. SERIAL0 **waits for a GCS** before the sketch runs. Extra ports **5762** / **5763** are extra serials — use them so the UI can keep 5760.
 
