@@ -2,6 +2,12 @@
 # Default: prebuilt image (no ArduPilot git clone needed).
 # Optional local build: docker compose --profile build build sitl-local
 
+x-sitl-volumes: &sitl-volumes
+  - ./extra.parm:/gcs/extra.parm:ro
+  # Persist Lua across container recreate; SITL loads `scripts/`, FTP also uses `APM/scripts/`.
+  - ./scripts:/ardupilot/scripts
+  - ./scripts:/ardupilot/APM/scripts
+
 services:
   sitl:
     # Prebuilt ArduCopter SITL (--no-mavproxy, TCP 5760). No ArduPilot git clone required.
@@ -15,6 +21,11 @@ services:
     ports:
       # Native SITL TCP MAVLink — gcs_cli --connection tcpout:127.0.0.1:5760
       - "5760:5760"
+    volumes: *sitl-volumes
+    # Image entrypoint does not include extra.parm; apply it after `-w`.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - /ardupilot/Tools/autotest/sim_vehicle.py --vehicle $${VEHICLE} -I$${INSTANCE} --custom-location=$${LAT},$${LON},$${ALT},$${DIR} -w --frame $${MODEL} --no-rebuild --no-mavproxy --speedup $${SPEEDUP} --add-param-file /gcs/extra.parm
     restart: "no"
 
   # Optional: build SITL yourself from a pinned ArduPilot tag (slow first time).
@@ -32,4 +43,5 @@ services:
     stdin_open: true
     ports:
       - "5760:5760"
+    volumes: *sitl-volumes
     restart: "no"

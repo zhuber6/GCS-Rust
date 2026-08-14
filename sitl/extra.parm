@@ -1,0 +1,7 @@
+# Extra SITL defaults, applied after `-w` wipes EEPROM and stock copter.parm loads.
+# One param per line: NAME value
+# Edit this file and recreate the container (no firmware rebuild):
+#   ./scripts/sitl_up.sh local
+
+# Lua scripting on from boot (SITL loads ./scripts/*.lua)
+SCR_ENABLE 1

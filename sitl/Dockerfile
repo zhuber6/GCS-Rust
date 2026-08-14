@@ -44,5 +44,9 @@ ENV INSTANCE=0 \
     VEHICLE=ArduCopter \
     PATH="/ardupilot/Tools/autotest:/usr/local/bin:${PATH}"
 
+# Repo extras (compose bind-mounts sitl/extra.parm over this for live edits).
+COPY extra.parm /gcs/extra.parm
+
 # --no-mavproxy: expose native SITL TCP on 5760 for gcs_cli (tcpout:127.0.0.1:5760)
-ENTRYPOINT ["bash", "-lc", "exec /ardupilot/Tools/autotest/sim_vehicle.py --vehicle ${VEHICLE} -I${INSTANCE} --custom-location=${LAT},${LON},${ALT},${DIR} -w --frame ${MODEL} --no-rebuild --speedup ${SPEEDUP} --no-mavproxy"]
+# --add-param-file: applied after `-w` wipe + stock copter.parm
+ENTRYPOINT ["bash", "-lc", "exec /ardupilot/Tools/autotest/sim_vehicle.py --vehicle ${VEHICLE} -I${INSTANCE} --custom-location=${LAT},${LON},${ALT},${DIR} -w --frame ${MODEL} --no-rebuild --speedup ${SPEEDUP} --no-mavproxy --add-param-file /gcs/extra.parm"]
